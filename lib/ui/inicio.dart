@@ -26,7 +26,7 @@ const _secciones = [
   Seccion('explicacion', 'Explicación', Icons.chat_bubble_outline, Icons.chat_bubble),
   Seccion('tablero', 'Tablero', Icons.insights_outlined, Icons.insights),
   Seccion('registro', 'Registro', Icons.list_alt_outlined, Icons.list_alt),
-  Seccion('reglas', 'Validaciones', Icons.rule_outlined, Icons.rule),
+  Seccion('reglas', 'Validaciones', Icons.rule_outlined, Icons.rule, corto: 'Validar'),
 ];
 
 List<Seccion> seccionesDe(Rol r) => switch (r) {
@@ -163,8 +163,8 @@ class _PantallaInicioState extends State<PantallaInicio> {
                   backgroundColor: Colores.fondo,
                   indicatorColor: Colores.menta,
                   selectedIconTheme: const IconThemeData(color: Colores.teal),
-                  selectedLabelTextStyle: const TextStyle(color: Colores.navy, fontWeight: FontWeight.w700, fontSize: 12.5),
-                  unselectedLabelTextStyle: const TextStyle(color: Colores.tenue, fontSize: 12.5),
+                  selectedLabelTextStyle: Theme.of(context).textTheme.labelMedium!.copyWith(color: Colores.navy, fontWeight: FontWeight.w700, fontSize: 12.5),
+                  unselectedLabelTextStyle: Theme.of(context).textTheme.labelMedium!.copyWith(color: Colores.tenue, fontSize: 12.5),
                   destinations: [for (final x in secciones) NavigationRailDestination(icon: Icon(x.icono), selectedIcon: Icon(x.iconoActivo), label: Text(x.titulo))],
                 ),
                 const VerticalDivider(width: 1, color: Colores.linea),

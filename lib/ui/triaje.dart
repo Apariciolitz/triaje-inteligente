@@ -204,7 +204,8 @@ class Pasos extends StatelessWidget {
   Widget build(BuildContext context) {
     final x = p;
     final actual = x == null ? 0 : (x.estado != 'registrado' ? 4 : (x.tieneClinico ? 3 : 2));
-    const nombres = ['Registro', 'Historia clínica', 'Motivo y signos', 'Sugerencia y decisión'];
+    final angosto = MediaQuery.sizeOf(context).width < 600;
+    final nombres = angosto ? const ['Registro', 'Historia', 'Signos', 'Decisión'] : const ['Registro', 'Historia clínica', 'Motivo y signos', 'Sugerencia y decisión'];
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(children: [
@@ -1250,8 +1251,8 @@ class _PanelDecisionState extends State<PanelDecision> {
               ]),
             ),
           ]),
-          if (sug.reglas.isNotEmpty)
-            Aviso.texto(TipoAviso.alerta, 'Regla de seguridad clínica aplicada (no la decide el modelo): ${sug.reglas.map((r) => 'prioridad mínima ${pr(r.minimo).romano} por ${r.motivo}').join('; ')}. El modelo por sí solo estimaba Prioridad ${pr(sug.prioridadModelo).romano}.'),
+          if (sug.reglas.any((r) => r.minimo < sug.prioridadModelo))
+            Aviso.texto(TipoAviso.alerta, 'Regla de seguridad clínica aplicada (no la decide el modelo): ${sug.reglas.where((r) => r.minimo < sug.prioridadModelo).map((r) => 'prioridad mínima ${pr(r.minimo).romano} por ${r.motivo}').join('; ')}. El modelo por sí solo estimaba Prioridad ${pr(sug.prioridadModelo).romano}.'),
           const SizedBox(height: 8),
           const Text('MOTIVOS DE LA SUGERENCIA', style: TextStyle(fontWeight: FontWeight.w800, color: Colores.teal, fontSize: 12.5, letterSpacing: 0.8)),
           const SizedBox(height: 6),

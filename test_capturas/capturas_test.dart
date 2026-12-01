@@ -57,7 +57,7 @@ Future<AppState> _escenario() async {
   _clinico(s, d, 'Dolor de garganta y tos leve desde hace dos días, sin fiebre', _v(118, 76, 78, 16, 36.9, 99, 15, 2));
   _decidir(s, d);
   final e = _dni(s, '45872316', '3', 'Traído por familiar o acompañante', 12);
-  _clinico(s, e, 'Falta de aire y silbidos desde la mañana, no puede hablar frases completas', _v(150, 90, 116, 28, 37.2, 89, 15, 4));
+  _clinico(s, e, 'Falta de aire y silbidos desde la mañana, le cuesta respirar al caminar', _v(150, 90, 116, 28, 37.2, 89, 15, 4));
   s.registrar(tipo: TipoDoc.nn, sexo: 'M', edadAprox: 35, seguro: 'Por verificar', senas: 'Ingreso por emergencia. Traído por serenazgo tras accidente de tránsito.', llegada: 'Ambulancia', llegadaTs: s.ahora.subtract(const Duration(minutes: 3)));
   s.offsetMin = 22; // simula el paso del tiempo para los tiempos de espera
   s.abrirPaciente(e.id);

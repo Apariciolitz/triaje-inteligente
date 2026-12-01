@@ -52,7 +52,7 @@ final List<VitalDef> kVitales = [
   VitalDef('fc', 'Frecuencia cardiaca', 'FC', 'lpm', 20, 250, 0, (v) => v < 40 || v > 150, (v) => (v >= 40 && v < 50) || (v > 120 && v <= 150)),
   VitalDef('fr', 'Frecuencia respiratoria', 'FR', 'rpm', 4, 70, 0, (v) => v < 8 || v > 35, (v) => v >= 25 && v <= 35),
   VitalDef('temp', 'Temperatura', 'T°', '°C', 30, 45, 1, (v) => v < 34 || v >= 41, (v) => v >= 39.5 && v < 41),
-  VitalDef('spo2', 'Saturación de oxígeno', 'SpO₂', '%', 40, 100, 0, (v) => v < 85, (v) => v >= 85 && v <= 91),
+  VitalDef('spo2', 'Saturación de oxígeno', 'SpO2', '%', 40, 100, 0, (v) => v < 85, (v) => v >= 85 && v <= 91),
   VitalDef('glasgow', 'Escala de Glasgow', 'Glasgow', 'pts', 3, 15, 0, (v) => v <= 8, (v) => v >= 9 && v <= 13),
   VitalDef('eva', 'Dolor (EVA)', 'EVA', '/10', 0, 10, 0, _nunca, (v) => v >= 8),
 ];

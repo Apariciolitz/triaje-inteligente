@@ -170,11 +170,11 @@ Prediccion predecir(EntradaModelo e, {String version = '0.3.0'}) {
   String n(double x) => fmtNum(x);
   if (spo2 != null) {
     if (spo2 < 85) {
-      add('Saturación de O₂ muy baja (${n(spo2)} %)', 3.0, 'vital');
+      add('Saturación de O2 muy baja (${n(spo2)} %)', 3.0, 'vital');
     } else if (spo2 <= 91) {
-      add('Saturación de O₂ baja (${n(spo2)} %)', 1.6, 'vital');
+      add('Saturación de O2 baja (${n(spo2)} %)', 1.6, 'vital');
     } else if (spo2 <= 94) {
-      add('Saturación de O₂ limítrofe (${n(spo2)} %)', 0.6, 'vital');
+      add('Saturación de O2 limítrofe (${n(spo2)} %)', 0.6, 'vital');
     }
   }
   if (pas != null) {

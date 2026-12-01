@@ -61,7 +61,7 @@ class _PaginaTableroState extends State<PaginaTablero> {
         const Encabezado('Tablero de la jefatura', 'Tiempos, ocupación e indicadores', sub: 'Indicadores H1 a H4 del piloto.'),
         Wrap(spacing: 12, runSpacing: 12, children: [
           kpi('Pacientes en sala', '${sala.length}', '${sala.where((p) => p.estado == 'registrado').length} sin clasificar · ${s.topicos.where((t) => t != null).length}/${s.topicos.length} tópicos ocupados'),
-          kpi('H1 · Llegada → prioridad', h1 == null ? '—' : '${h1.round()} min', s.lineaBase == null ? 'Línea base por levantar' : 'Línea base ${s.lineaBase} min · reducción ${red == null ? '—' : '${(red * 100).round()} %'}',
+          kpi('H1 · Llegada a prioridad', h1 == null ? '—' : '${h1.round()} min', s.lineaBase == null ? 'Línea base por levantar' : 'Línea base ${s.lineaBase} min · reducción ${red == null ? '—' : '${(red * 100).round()} %'}',
               extra: red == null ? null : cumple(red >= 0.30, si: 'Meta ≥ 30 %', no: red < 0.10 ? 'Umbral de pivote (< 10 %)' : 'Entre umbrales: ajustar')),
           kpi('H2 · Concordancia', pct(conc), 'kappa ${k == null ? '— (n < 2)' : fmt(k)} · meta ≥ 0,70', extra: k == null ? null : cumple(k >= 0.70)),
           kpi('H3 · Atenciones con apoyo', pct(h3), 'Meta ≥ 60 % en el piloto', extra: h3 == null ? null : cumple(h3 >= 0.60, no: h3 < 0.30 ? 'Menos de 30 %: pivotar canal' : 'Por debajo de la meta')),
