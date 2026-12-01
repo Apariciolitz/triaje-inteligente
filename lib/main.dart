@@ -23,7 +23,7 @@ class TriajeApp extends StatelessWidget {
     return Estado(
       estado: estado,
       child: MaterialApp(
-        title: 'Triaje Inteligente APF3',
+        title: 'Triaje Inteligente',
         debugShowCheckedModeBanner: false,
         theme: temaApp(),
         home: const Raiz(),

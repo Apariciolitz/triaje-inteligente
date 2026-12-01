@@ -1,0 +1,27 @@
+name: Capturas para la presentación
+
+on:
+  workflow_dispatch:
+
+jobs:
+  capturas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Plataformas y dependencias
+        run: |
+          flutter create --org pe.edu.utp --project-name triaje_inteligente --platforms=android,web,windows .
+          flutter pub get
+      - name: Generar capturas
+        run: flutter test --update-goldens test_capturas
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas
+          path: |
+            test_capturas/capturas/*.png
+            test_capturas/failures/*.png
