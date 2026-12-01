@@ -149,8 +149,31 @@ class PersonaPadron {
   final bool seguroActivo;
   final bool fallecido;
   final HistoriaClinica? hc;
-  const PersonaPadron(this.dni, this.nombres, this.ap1, this.ap2, this.sexo, this.fnac, this.seguroActivo, {this.fallecido = false, this.hc});
-  String get nombreCompleto => '$nombres $ap1 $ap2';
+  final bool local; // alta hecha en este hospital (DNI que no estaba en el padrón simulado)
+  const PersonaPadron(this.dni, this.nombres, this.ap1, this.ap2, this.sexo, this.fnac, this.seguroActivo, {this.fallecido = false, this.hc, this.local = false});
+  String get nombreCompleto => [nombres, ap1, ap2].where((e) => e.isNotEmpty).join(' ');
+
+  Map<String, dynamic> toJson() => {
+        'dni': dni,
+        'nom': nombres,
+        'ap1': ap1,
+        'ap2': ap2,
+        'sexo': sexo,
+        'fnac': fnac.toIso8601String(),
+        'seg': seguroActivo,
+        'hc': hc?.toJson(),
+      };
+  factory PersonaPadron.fromJson(Map<String, dynamic> j) => PersonaPadron(
+        j['dni'] as String,
+        j['nom'] as String,
+        j['ap1'] as String,
+        j['ap2'] as String,
+        j['sexo'] as String,
+        DateTime.parse(j['fnac'] as String),
+        j['seg'] as bool,
+        hc: j['hc'] == null ? null : HistoriaClinica.fromJson(Map<String, dynamic>.from(j['hc'] as Map)),
+        local: true,
+      );
 }
 
 final List<PersonaPadron> kPadron = [

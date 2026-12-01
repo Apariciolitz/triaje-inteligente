@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/algoritmos.dart';
 import '../core/datos.dart';
+import '../core/identidad.dart';
 import '../core/modelo.dart';
 import '../core/validadores.dart';
 import 'entidades.dart';
@@ -34,6 +35,9 @@ class AppState extends ChangeNotifier {
 
   // ---- sesión (no persistida) ----
   DateTime ultimaActividad = DateTime.now();
+  String? pacienteActual; // paciente abierto en la pantalla de triaje
+  String? registroNuevo; // 'normal' | 'emergencia' mientras se llena un registro
+  String? seccionPedida; // para saltar de una sección a otra
 
   DateTime get ahora => DateTime.now().add(Duration(minutes: offsetMin));
   Usuario? get usuario {
@@ -91,6 +95,7 @@ class AppState extends ChangeNotifier {
         'user': usuarioActual,
         'int': intentosFallidos,
         'bloq': bloqueoHasta?.toIso8601String(),
+        'padron': registroLocal.map((e) => e.toJson()).toList(),
       };
 
   void _desdeJson(Map<String, dynamic> j) {
@@ -110,6 +115,9 @@ class AppState extends ChangeNotifier {
     usuarioActual = j['user'] as String?;
     intentosFallidos = (j['int'] as num).toInt();
     bloqueoHasta = j['bloq'] == null ? null : DateTime.parse(j['bloq'] as String);
+    registroLocal
+      ..clear()
+      ..addAll(((j['padron'] as List?) ?? const []).map((e) => PersonaPadron.fromJson(m(e))));
   }
 
   Future<void> _guardar() async {
@@ -253,6 +261,9 @@ class AppState extends ChangeNotifier {
     contadorSync = 0;
     enLinea = true;
     autopruebasOk = null;
+    registroLocal.clear();
+    pacienteActual = null;
+    registroNuevo = null;
     _inicial();
     usuarioActual = u;
     auditar('Reinicio de la demostración');
@@ -268,6 +279,49 @@ class AppState extends ChangeNotifier {
   }
 
   List<Paciente> get enSala => pacientes.where((p) => p.enSala).toList()..sort((a, b) => a.llegadaTs.compareTo(b.llegadaTs));
+
+  /* ---- navegación entre pacientes (no se guarda) ---- */
+  void abrirPaciente(String id) {
+    pacienteActual = id;
+    registroNuevo = null;
+    notifyListeners();
+  }
+
+  void iniciarRegistro({bool emergencia = false}) {
+    registroNuevo = emergencia ? 'emergencia' : 'normal';
+    pacienteActual = null;
+    notifyListeners();
+  }
+
+  void cerrarActual() {
+    pacienteActual = null;
+    registroNuevo = null;
+    notifyListeners();
+  }
+
+  void irASeccion(String id) {
+    seccionPedida = id;
+    notifyListeners();
+  }
+
+  /// Paciente abierto cuyo triaje aún no termina (sin prioridad asignada).
+  Paciente? get triajeEnCurso {
+    final p = porId(pacienteActual);
+    return p != null && p.estado == 'registrado' ? p : null;
+  }
+
+  /// Atenciones anteriores del mismo documento en este hospital (con prioridad asignada).
+  List<Paciente> atencionesPrevias(TipoDoc t, String num, {String? excluir}) {
+    if (t == TipoDoc.nn) return const [];
+    return pacientes.where((x) => x.id != excluir && x.tipo == t && x.docNum == num && x.decision != null && x.estado != 'anulado').toList()
+      ..sort((a, b) => b.llegadaTs.compareTo(a.llegadaTs));
+  }
+
+  /// Alta de un DNI válido que no figura en el padrón simulado.
+  void altaPadron(PersonaPadron p) {
+    registroLocal.add(p);
+    auditar('Alta de paciente nuevo en el registro del hospital', detalle: 'DNI válido no encontrado en ${servicioIdentidad.fuente}; se crea su historia clínica local');
+  }
 
   bool documentoActivo(TipoDoc t, String num) => pacientes.any((p) => p.enSala && p.tipo == t && p.docNum == num);
 
@@ -292,6 +346,16 @@ class AppState extends ChangeNotifier {
   }) {
     contador++;
     var num = docNum ?? '';
+    // Historia clínica: se completa con la última atención en este hospital.
+    final previas = atencionesPrevias(tipo, num);
+    if (previas.isNotEmpty) {
+      final u = previas.first;
+      final dias = ahora.difference(u.llegadaTs).inDays;
+      final base = hc ?? const HistoriaClinica();
+      if (base.ultEmergDias == null || dias < base.ultEmergDias!) {
+        hc = HistoriaClinica(alergias: base.alergias, medicacion: base.medicacion, diagnosticos: base.diagnosticos, hospAnio: base.hospAnio, ultEmergDias: dias, ultEmergMotivo: u.motivo);
+      }
+    }
     if (tipo == TipoDoc.nn) {
       contadorNN++;
       final a = ahora;
@@ -320,7 +384,9 @@ class AppState extends ChangeNotifier {
       registroTs: ahora,
     );
     pacientes.add(p);
-    auditar('Registro de paciente', p: p, detalle: '${tipoDocTexto(tipo)}${hc != null ? ' · historia clínica consultada' : ' · sin historia clínica vinculada'}${seguro == 'Inactivo' ? ' · no asegurado' : ''}');
+    pacienteActual = p.id;
+    registroNuevo = null;
+    auditar('Registro de paciente', p: p, detalle: '${tipoDocTexto(tipo)}${previas.isEmpty ? '' : ' · ${previas.length} atención(es) previa(s)'}${hc != null ? ' · historia clínica consultada' : ' · sin historia clínica vinculada'}${seguro == 'Inactivo' ? ' · no asegurado' : ''}');
     _encolar('Registro', {'seudonimo': p.seudo, 'tipo_documento': tipoDocTexto(tipo), 'edad': p.edadEfectiva, 'sexo': sexo, 'llegada': llegada});
     _cambio();
     return p;

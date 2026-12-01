@@ -8,100 +8,191 @@ import '../estado/entidades.dart';
 import '../estado/proveedor.dart';
 import 'comunes.dart';
 
-class PaginaTriaje extends StatefulWidget {
+class PaginaTriaje extends StatelessWidget {
   const PaginaTriaje({super.key});
-  @override
-  State<PaginaTriaje> createState() => _PaginaTriajeState();
-}
-
-class _PaginaTriajeState extends State<PaginaTriaje> {
-  String? _sel;
-  bool _nuevo = false;
 
   @override
   Widget build(BuildContext context) {
     final s = Estado.de(context);
-    final sala = s.enSala;
-    final p = s.porId(_sel);
-    final lista = Tarjeta(
-      titulo: 'Pacientes en sala (${sala.length})',
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (sala.isEmpty) const Text('No hay pacientes en sala.', style: TextStyle(color: Colores.tenue)),
-        for (final x in sala)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: () => setState(() {
-                _sel = x.id;
-                _nuevo = false;
-              }),
-              child: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: x.id == _sel && !_nuevo ? Colores.azulS : Colors.white,
-                  border: Border.all(color: x.id == _sel && !_nuevo ? Colores.navy : Colores.linea, width: x.id == _sel && !_nuevo ? 2 : 1),
-                  borderRadius: BorderRadius.circular(10),
+    final p = s.porId(s.pacienteActual);
+    final pendientes = s.enSala.where((x) => x.estado == 'registrado' && x.id != p?.id).toList();
+
+    final barra = Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      FilledButton.icon(
+        onPressed: () async {
+          if (await confirmarCambioPaciente(context, s, 'Registrar otro paciente')) s.iniciarRegistro();
+        },
+        icon: const Icon(Icons.person_add_alt_1),
+        label: const Text('Registrar paciente'),
+      ),
+      FilledButton.icon(
+        style: FilledButton.styleFrom(backgroundColor: Colores.rojo),
+        onPressed: () async {
+          if (await confirmarCambioPaciente(context, s, 'Registrar la emergencia', emergencia: true)) s.iniciarRegistro(emergencia: true);
+        },
+        icon: const Icon(Icons.emergency),
+        label: const Text('Emergencia'),
+      ),
+      OutlinedButton.icon(
+        onPressed: () => s.irASeccion('sala'),
+        icon: const Icon(Icons.groups_outlined),
+        label: Text('Sala de espera (${s.enSala.length})'),
+      ),
+    ]);
+
+    Widget contenido;
+    if (s.registroNuevo == 'emergencia') {
+      contenido = FormEmergencia(onCancelar: s.cerrarActual);
+    } else if (s.registroNuevo == 'normal') {
+      contenido = FormRegistro(onGuardado: (_) {}, onCancelar: s.cerrarActual);
+    } else if (p != null && p.enSala) {
+      contenido = VistaPaciente(key: ValueKey('vp-${p.id}'), p: p, onCerrar: s.cerrarActual);
+    } else {
+      contenido = Tarjeta(
+        titulo: 'Sin paciente en curso',
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('Registre un paciente nuevo, use «Emergencia» para un ingreso con datos mínimos, o abra un paciente desde la sala de espera.', style: TextStyle(color: Colores.tenue)),
+          if (pendientes.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const Text('Triajes pendientes', style: TextStyle(fontWeight: FontWeight.w800, color: Colores.teal)),
+            const SizedBox(height: 6),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final x in pendientes)
+                ActionChip(
+                  avatar: const Icon(Icons.pending_actions, size: 18),
+                  label: Text('${x.id} · llegó ${hhmm(x.llegadaTs)}'),
+                  onPressed: () => s.abrirPaciente(x.id),
                 ),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Expanded(child: Text(x.id, style: const TextStyle(fontWeight: FontWeight.w800))),
-                    InsigniaPrioridad(x.decision?.prior),
-                  ]),
-                  Text('${x.edad != null ? '${x.edad} años' : '~${x.edadAprox} años'} · ${x.sexo} · llegó ${hhmm(x.llegadaTs)}${x.estado == 'en_atencion' ? ' · en ${x.topico}' : ''}', style: const TextStyle(color: Colores.tenue, fontSize: 12.5)),
-                ]),
-              ),
-            ),
-          ),
-        const SizedBox(height: 4),
-        OutlinedButton.icon(
-          onPressed: () => setState(() {
-            _nuevo = true;
-            _sel = null;
-          }),
-          icon: const Icon(Icons.person_add_alt_1),
-          label: const Text('Registrar paciente'),
-        ),
+            ]),
+          ],
+        ]),
+      );
+    }
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        barra,
+        const SizedBox(height: 14),
+        contenido,
       ]),
     );
-    Widget contenido;
-    if (_nuevo) {
-      contenido = FormRegistro(
-        onGuardado: (id) => setState(() {
-          _nuevo = false;
-          _sel = id;
-        }),
-        onCancelar: () => setState(() => _nuevo = false),
-      );
-    } else if (p != null && p.enSala) {
-      contenido = VistaPaciente(key: ValueKey('vp-${p.id}'), p: p, onCerrar: () => setState(() => _sel = null));
-    } else {
-      contenido = const Tarjeta(titulo: 'Sin paciente seleccionado', child: Text('Seleccione un paciente de la sala o pulse «Registrar paciente».', style: TextStyle(color: Colores.tenue)));
+  }
+}
+
+/// Antes de dejar a un paciente cuyo triaje no terminó, avisa y ofrece dos opciones.
+/// Devuelve true si se puede continuar con la nueva acción.
+Future<bool> confirmarCambioPaciente(BuildContext context, AppState s, String accion, {bool emergencia = false}) async {
+  final p = s.triajeEnCurso;
+  if (p == null) return true;
+  final falta = p.tieneClinico ? 'la decisión de prioridad' : 'el motivo de consulta y los signos vitales';
+  final r = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      icon: Icon(emergencia ? Icons.emergency : Icons.warning_amber_rounded, color: emergencia ? Colores.rojo : Colores.ambar, size: 32),
+      title: Text('El paciente ${p.id} aún no termina su triaje'),
+      content: SizedBox(
+        width: 460,
+        child: Text('Primero debe completarse la atención del paciente actual: falta $falta.\n\n'
+            'Si continúa, ${p.id} queda en la sala de espera como «Triaje pendiente» y podrá retomarlo después.'),
+      ),
+      actionsAlignment: MainAxisAlignment.spaceBetween,
+      actions: [
+        OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Terminar con ${p.id}')),
+        FilledButton(
+          style: emergencia ? FilledButton.styleFrom(backgroundColor: Colores.rojo) : null,
+          onPressed: () => Navigator.pop(ctx, true),
+          child: Text(accion),
+        ),
+      ],
+    ),
+  );
+  if (r == true) {
+    s.registrarEvento('Triaje en pausa', p: p, detalle: '$accion · falta $falta');
+    return true;
+  }
+  return false;
+}
+
+/* ======================= Ingreso por emergencia (datos mínimos) ======================= */
+class FormEmergencia extends StatefulWidget {
+  final VoidCallback onCancelar;
+  const FormEmergencia({super.key, required this.onCancelar});
+  @override
+  State<FormEmergencia> createState() => _FormEmergenciaState();
+}
+
+class _FormEmergenciaState extends State<FormEmergencia> {
+  final _edad = TextEditingController(), _senas = TextEditingController();
+  String? _sexo;
+  String _llegada = 'Ambulancia';
+  Map<String, String> _e = {};
+
+  @override
+  void dispose() {
+    _edad.dispose();
+    _senas.dispose();
+    super.dispose();
+  }
+
+  void _guardar(AppState s) {
+    final e = <String, String>{};
+    if (_sexo == null) e['sexo'] = 'Seleccione el sexo.';
+    final ea = validarEnteroRango(_edad.text, 0, 120, 'la edad aproximada');
+    if (!ea.ok) e['edad'] = ea.mensaje!;
+    String? senas;
+    if (_senas.text.trim().isNotEmpty) {
+      final r = validarTexto(_senas.text, 5, 200, 'las señas');
+      if (!r.ok) e['senas'] = r.mensaje!;
+      senas = r.valor;
     }
-    return LayoutBuilder(builder: (context, c) {
-      final ancho = c.maxWidth >= 1000;
-      return SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: ancho
-            ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [SizedBox(width: 260, child: lista), const SizedBox(width: 16), Expanded(child: contenido)])
-            : (_nuevo || (p != null && p.enSala))
-                ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        onPressed: () => setState(() {
-                          _nuevo = false;
-                          _sel = null;
-                        }),
-                        icon: const Icon(Icons.arrow_back),
-                        label: const Text('Volver a la sala'),
-                      ),
-                    ),
-                    contenido,
-                  ])
-                : lista,
-      );
-    });
+    setState(() => _e = e);
+    if (e.isNotEmpty) {
+      aviso(context, 'Hay ${e.length} campo(s) por corregir.', error: true);
+      return;
+    }
+    final p = s.registrar(
+      tipo: TipoDoc.nn,
+      sexo: _sexo!,
+      edadAprox: ea.valor,
+      seguro: 'Por verificar',
+      senas: 'Ingreso por emergencia. ${senas ?? 'Identidad por completar.'}',
+      llegada: _llegada,
+      llegadaTs: s.ahora,
+    );
+    s.registrarEvento('Ingreso por emergencia', p: p, detalle: 'Registro mínimo; identidad por completar');
+    aviso(context, 'Emergencia registrada como ${p.id}. Continúe con los signos vitales.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Estado.de(context);
+    return Tarjeta(
+      titulo: 'Ingreso por emergencia',
+      accion: const Icon(Icons.emergency, color: Colores.rojo),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Aviso.texto(TipoAviso.error, 'Registro mínimo para no retrasar la atención. Se genera un código temporal y la identidad se completa cuando el paciente o su acompañante puedan darla.'),
+        ResumenErrores(_e),
+        Lista<String>('Sexo', requerido: true, valor: _sexo, opciones: const ['M', 'F', 'Indeterminado'], texto: (x) => switch (x) { 'M' => 'Masculino', 'F' => 'Femenino', _ => 'Indeterminado' }, error: _e['sexo'], alCambiar: (v) => setState(() {
+              _sexo = v;
+              _e = Map.of(_e)..remove('sexo');
+            })),
+        Campo(_edad, 'Edad aproximada (años)', requerido: true, error: _e['edad'], ayuda: 'Entero de 0 a 120.', teclado: TextInputType.number, formatos: [Formatos.digitos, Formatos.largo(3)], alCambiar: (_) => setState(() => _e = Map.of(_e)..remove('edad'))),
+        Lista<String>('Forma de llegada', requerido: true, valor: _llegada, opciones: kFormasLlegada, texto: (x) => x, alCambiar: (v) => setState(() => _llegada = v ?? _llegada)),
+        Campo(_senas, 'Señas o circunstancia (opcional)', error: _e['senas'], lineas: 2, maxLength: 200, pista: 'Ej.: traído por serenazgo tras accidente de tránsito', alCambiar: (_) => setState(() => _e = Map.of(_e)..remove('senas'))),
+        Text('Hora de llegada: ${hhmm(s.ahora)} (se registra automáticamente).', style: const TextStyle(color: Colores.tenue, fontSize: 12)),
+        const SizedBox(height: 10),
+        Wrap(alignment: WrapAlignment.end, spacing: 10, runSpacing: 8, children: [
+          OutlinedButton(onPressed: widget.onCancelar, child: const Text('Cancelar')),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: Colores.rojo),
+            onPressed: () => _guardar(s),
+            icon: const Icon(Icons.arrow_forward),
+            label: const Text('Registrar e iniciar triaje'),
+          ),
+        ]),
+      ]),
+    );
   }
 }
 
@@ -153,7 +244,10 @@ class _FormRegistroState extends State<FormRegistro> {
   final _nom = TextEditingController(), _ap1 = TextEditingController(), _ap2 = TextEditingController(), _fnac = TextEditingController();
   final _edadAp = TextEditingController(), _senas = TextEditingController(), _hora = TextEditingController();
   final _aNom = TextEditingController(), _aCel = TextEditingController();
+  final _alerg = TextEditingController(), _antec = TextEditingController();
   PersonaPadron? _persona;
+  bool _altaNueva = false; // DNI válido que no figura en el padrón: se da de alta
+  String? _seguroNuevo;
   bool _confirmado = false;
   String? _nac, _sexo, _llegada, _aPar;
   bool _acomp = false;
@@ -168,7 +262,7 @@ class _FormRegistroState extends State<FormRegistro> {
 
   @override
   void dispose() {
-    for (final c in [_dni, _dv, _num, _nacOtra, _nom, _ap1, _ap2, _fnac, _edadAp, _senas, _hora, _aNom, _aCel]) {
+    for (final c in [_dni, _dv, _num, _nacOtra, _nom, _ap1, _ap2, _fnac, _edadAp, _senas, _hora, _aNom, _aCel, _alerg, _antec]) {
       c.dispose();
     }
     super.dispose();
@@ -177,6 +271,10 @@ class _FormRegistroState extends State<FormRegistro> {
   int? _edad(AppState s) {
     switch (_tipo) {
       case TipoDoc.dni:
+        if (_altaNueva) {
+          final r = validarFechaNac(_fnac.text, s.ahora);
+          return r.ok ? r.edad : null;
+        }
         return _persona == null ? null : edadEn(_persona!.fnac, s.ahora);
       case TipoDoc.nn:
         return null; // en NN el acompañante es opcional
@@ -199,6 +297,7 @@ class _FormRegistroState extends State<FormRegistro> {
       setState(() {
         _e = {(r.mensaje!.contains('verificador') ? 'dv' : 'dni'): r.mensaje!};
         _persona = null;
+        _altaNueva = false;
         _confirmado = false;
       });
       return;
@@ -211,10 +310,11 @@ class _FormRegistroState extends State<FormRegistro> {
     if (!mounted) return;
     final e = <String, String>{};
     PersonaPadron? per;
+    var alta = false;
     switch (res.estado) {
       case EstadoConsulta.noEncontrado:
-        e['dni'] = 'El DNI tiene un formato y dígito verificador válidos, pero no figura en ${servicioIdentidad.fuente}. Revise el número; si el paciente no puede identificarse, use «Sin documento».';
-        s.registrarEvento('Consulta de identidad sin resultado', detalle: servicioIdentidad.fuente);
+        alta = true; // datos ficticios: el paciente se da de alta en este hospital
+        s.registrarEvento('Consulta de identidad sin resultado', detalle: '${servicioIdentidad.fuente} · se inicia el alta del paciente');
         break;
       case EstadoConsulta.fallecido:
         e['dni'] = 'Este DNI corresponde a una persona registrada como fallecida. No se puede registrar: verifique la identidad del paciente.';
@@ -237,6 +337,7 @@ class _FormRegistroState extends State<FormRegistro> {
       _consultando = false;
       _e = e;
       _persona = per;
+      _altaNueva = alta;
       _confirmado = false;
       if (per != null && edadEn(per.fnac, s.ahora) < 18) _acomp = true;
     });
@@ -250,11 +351,45 @@ class _FormRegistroState extends State<FormRegistro> {
     DateTime? fnac;
     int? edad, edadAprox;
     HistoriaClinica? hc;
+    PersonaPadron? nuevaPersona;
     switch (_tipo) {
       case TipoDoc.dni:
         final r = validarDNI(_dni.text, _dv.text);
         if (!r.ok) {
           e[r.mensaje!.contains('verificador') ? 'dv' : 'dni'] = r.mensaje!;
+        } else if (_altaNueva) {
+          final no = validarNombre(_nom.text, 'los nombres');
+          if (!no.ok) e['nom'] = no.mensaje!;
+          final a1 = validarNombre(_ap1.text, 'el primer apellido');
+          if (!a1.ok) e['ap1'] = a1.mensaje!;
+          var a2v = '';
+          if (_ap2.text.trim().isNotEmpty) {
+            final a2 = validarNombre(_ap2.text, 'el segundo apellido');
+            if (!a2.ok) e['ap2'] = a2.mensaje!;
+            a2v = a2.valor ?? '';
+          }
+          if (_sexo == null) e['sexo'] = 'Seleccione el sexo.';
+          final fn = validarFechaNac(_fnac.text, ahora);
+          if (!fn.ok) e['fnac'] = fn.mensaje!;
+          if (_seguroNuevo == null) e['seguro'] = 'Seleccione la condición del seguro.';
+          final alerg = _lista(_alerg.text, 'las alergias', 'alerg', e);
+          final antec = _lista(_antec.text, 'los antecedentes', 'antec', e);
+          if (!_confirmado) e['conf'] = 'Debe confirmar que los datos coinciden con el documento físico.';
+          if (e.isEmpty) {
+            nuevaPersona = PersonaPadron(r.valor!, no.valor!, a1.valor!, a2v, _sexo!, fn.valor!, _seguroNuevo == 'Activo',
+                local: true, hc: HistoriaClinica(alergias: alerg, diagnosticos: [for (final a in antec) Diagnostico('', a, true)]));
+            final x = nuevaPersona;
+            docNum = x.dni;
+            dv = _dv.text.trim().toUpperCase();
+            nombres = x.nombres;
+            ap1 = x.ap1;
+            ap2 = x.ap2.isEmpty ? null : x.ap2;
+            sexo = x.sexo;
+            fnac = x.fnac;
+            edad = fn.edad;
+            seguro = _seguroNuevo;
+            hc = x.hc;
+          }
         } else if (_persona == null || _persona!.dni != r.valor) {
           e['dni'] = 'Pulse «Verificar identidad» antes de registrar.';
         } else if (!_confirmado) {
@@ -348,9 +483,23 @@ class _FormRegistroState extends State<FormRegistro> {
       return;
     }
     _guardando = true;
+    if (nuevaPersona != null) s.altaPadron(nuevaPersona);
     final p = s.registrar(tipo: _tipo, docNum: docNum, dv: dv, nombres: nombres, ap1: ap1, ap2: ap2, sexo: sexo!, fnac: fnac, edad: edad, edadAprox: edadAprox, seguro: seguro!, nacionalidad: nacionalidad, senas: senas, hc: hc, acompanante: acomp, llegada: _llegada!, llegadaTs: h.valor!);
-    aviso(context, 'Paciente ${p.id} registrado${hc != null ? ' · historia clínica cargada' : ''}.');
+    aviso(context, 'Paciente ${p.id} registrado${nuevaPersona != null ? ' · alta nueva con historia clínica' : (hc != null ? ' · historia clínica cargada' : '')}.');
     widget.onGuardado(p.id);
+  }
+
+  /// Lista separada por comas (opcional). Valida caracteres y longitud.
+  List<String> _lista(String raw, String etiqueta, String clave, Map<String, String> e) {
+    if (raw.trim().isEmpty) return const [];
+    final r = validarTexto(raw, 3, 200, etiqueta);
+    if (!r.ok) {
+      e[clave] = r.mensaje!;
+      return const [];
+    }
+    final items = r.valor!.split(',').map((x) => x.trim()).where((x) => x.isNotEmpty).toList();
+    if (items.length > 10) e[clave] = 'Ingrese como máximo 10 elementos en ${etiqueta.replaceFirst('los ', '').replaceFirst('las ', '')}.';
+    return items;
   }
 
   Future<void> _elegirFecha(AppState s) async {
@@ -388,6 +537,7 @@ class _FormRegistroState extends State<FormRegistro> {
             alCambiar: (v) => setState(() {
                   _tipo = v ?? TipoDoc.dni;
                   _persona = null;
+                  _altaNueva = false;
                   _confirmado = false;
                   _acomp = false;
                   _e = {};
@@ -425,9 +575,46 @@ class _FormRegistroState extends State<FormRegistro> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const Pasos(null),
       form,
-      if (_persona != null) TarjetaHistoria.desdePadron(_persona!),
+      if (_persona != null) TarjetaHistoria.desdePadron(_persona!, previas: s.atencionesPrevias(TipoDoc.dni, _persona!.dni)),
     ]);
   }
+
+  /// Datos para dar de alta un DNI válido que no figura en el padrón.
+  List<Widget> _camposAlta(AppState s) => [
+        Aviso(
+          TipoAviso.info,
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Paciente nuevo: el DNI ${_dni.text.trim()} es válido, pero no figura en el padrón simulado.', style: const TextStyle(fontWeight: FontWeight.w800)),
+            const Text('Complete sus datos con el documento físico. Quedará registrado en este hospital con su historia clínica, y en su próxima atención aparecerá al verificar el DNI.'),
+          ]),
+        ),
+        Campo(_nom, 'Nombres', requerido: true, error: _e['nom'], maxLength: 40, mayus: TextCapitalization.words, alCambiar: (_) => _limpiarError('nom')),
+        Campo(_ap1, 'Primer apellido', requerido: true, error: _e['ap1'], maxLength: 40, mayus: TextCapitalization.words, alCambiar: (_) => _limpiarError('ap1')),
+        Campo(_ap2, 'Segundo apellido', error: _e['ap2'], ayuda: 'Opcional.', maxLength: 40, mayus: TextCapitalization.words, alCambiar: (_) => _limpiarError('ap2')),
+        Lista<String>('Sexo', requerido: true, valor: _sexo, opciones: const ['M', 'F'], texto: (x) => x == 'M' ? 'Masculino' : 'Femenino', error: _e['sexo'], alCambiar: (v) => setState(() {
+              _sexo = v;
+              _e = Map.of(_e)..remove('sexo');
+            })),
+        Campo(_fnac, 'Fecha de nacimiento (DD/MM/AAAA)', requerido: true, error: _e['fnac'], pista: 'DD/MM/AAAA', teclado: TextInputType.datetime, formatos: [Formatos.fecha, Formatos.largo(10)], alCambiar: (_) => setState(() => _e = Map.of(_e)..remove('fnac')),
+            sufijo: IconButton(tooltip: 'Elegir fecha', icon: const Icon(Icons.calendar_month), onPressed: () => _elegirFecha(s))),
+        Lista<String>('Seguro EsSalud', requerido: true, valor: _seguroNuevo, opciones: const ['Activo', 'Inactivo', 'Por verificar'], texto: (x) => x, error: _e['seguro'], ayuda: 'La emergencia se atiende igual en cualquier caso.', alCambiar: (v) => setState(() {
+              _seguroNuevo = v;
+              _e = Map.of(_e)..remove('seguro');
+            })),
+        Campo(_alerg, 'Alergias conocidas', error: _e['alerg'], ayuda: 'Opcional. Separe con comas. Ej.: penicilina, mariscos', maxLength: 200, alCambiar: (_) => _limpiarError('alerg')),
+        Campo(_antec, 'Enfermedades o antecedentes', error: _e['antec'], ayuda: 'Opcional. Separe con comas. Ej.: diabetes, hipertensión', maxLength: 200, alCambiar: (_) => _limpiarError('antec')),
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          value: _confirmado,
+          onChanged: (v) => setState(() {
+            _confirmado = v ?? false;
+            _e = Map.of(_e)..remove('conf');
+          }),
+          title: const Text('Confirmo que los datos coinciden con el documento físico del paciente.'),
+          subtitle: _e['conf'] == null ? null : Text(_e['conf']!, style: const TextStyle(color: Colores.rojo)),
+        ),
+      ];
 
   List<Widget> _camposDocumento(AppState s) {
     if (_tipo == TipoDoc.dni) {
@@ -438,6 +625,7 @@ class _FormRegistroState extends State<FormRegistro> {
               child: Campo(_dni, 'Número de DNI', requerido: true, error: _e['dni'], pista: '8 dígitos', teclado: TextInputType.number, formatos: [Formatos.digitos, Formatos.largo(8)], alCambiar: (_) {
                 setState(() {
                   _persona = null;
+                  _altaNueva = false;
                   _confirmado = false;
                   _e = Map.of(_e)..remove('dni');
                 });
@@ -449,6 +637,7 @@ class _FormRegistroState extends State<FormRegistro> {
               child: Campo(_dv, 'Dígito verificador', requerido: true, error: _e['dv'], pista: '0-9 o A-K', formatos: [Formatos.dv, Formatos.largo(1), Formatos.mayusculas], alCambiar: (_) {
                 setState(() {
                   _persona = null;
+                  _altaNueva = false;
                   _confirmado = false;
                   _e = Map.of(_e)..remove('dv');
                 });
@@ -470,6 +659,7 @@ class _FormRegistroState extends State<FormRegistro> {
               TipoAviso.ok,
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('DNI verificado: ${_persona!.nombreCompleto}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                if (_persona!.local) const Text('Paciente registrado anteriormente en este hospital.'),
                 Text('${_persona!.sexo == 'F' ? 'Femenino' : 'Masculino'} · ${edadEn(_persona!.fnac, s.ahora)} años'),
                 Text(_persona!.seguroActivo ? 'Seguro: asegurado activo' : 'Seguro: NO asegurado / inactivo. Se atiende la emergencia igualmente.', style: TextStyle(fontWeight: FontWeight.w700, color: _persona!.seguroActivo ? null : Colores.rojo)),
               ]),
@@ -486,6 +676,7 @@ class _FormRegistroState extends State<FormRegistro> {
               subtitle: _e['conf'] == null ? null : Text(_e['conf']!, style: const TextStyle(color: Colores.rojo)),
             ),
           ],
+          if (_altaNueva) ..._camposAlta(s),
         ];
     }
     if (_tipo == TipoDoc.nn) {
@@ -527,32 +718,52 @@ class TarjetaHistoria extends StatelessWidget {
   final HistoriaClinica? hc;
   final String? dni;
   final String? aviso;
-  const TarjetaHistoria({super.key, this.hc, this.dni, this.aviso});
-  factory TarjetaHistoria.desdePadron(PersonaPadron p) => TarjetaHistoria(hc: p.hc, dni: p.dni, aviso: p.hc == null ? 'Sin historia clínica en EsSalud (no asegurado). Pregunte por alergias y antecedentes.' : null);
-  factory TarjetaHistoria.de(Paciente p) {
+  final List<Paciente> previas; // atenciones anteriores en este hospital
+  const TarjetaHistoria({super.key, this.hc, this.dni, this.aviso, this.previas = const []});
+  factory TarjetaHistoria.desdePadron(PersonaPadron p, {List<Paciente> previas = const []}) =>
+      TarjetaHistoria(hc: p.hc, dni: p.dni, previas: previas, aviso: p.hc == null ? 'Sin historia clínica en EsSalud (no asegurado). Pregunte por alergias y antecedentes.' : null);
+  factory TarjetaHistoria.de(Paciente p, {List<Paciente> previas = const []}) {
     if (p.tipo == TipoDoc.nn) return TarjetaHistoria(aviso: 'Paciente no identificado (${p.docNum}). Sin historia clínica vinculada. Señas: ${p.senas ?? '—'}');
-    if (p.hc == null) return TarjetaHistoria(aviso: 'Sin historia clínica en EsSalud (${p.seguro}). Pregunte por alergias y antecedentes al paciente o acompañante.');
-    return TarjetaHistoria(hc: p.hc, dni: p.dv == null ? p.docNum : '${p.docNum}-${p.dv}');
+    if (p.hc == null) return TarjetaHistoria(previas: previas, aviso: 'Sin historia clínica en EsSalud (${p.seguro}). Pregunte por alergias y antecedentes al paciente o acompañante.');
+    return TarjetaHistoria(hc: p.hc, previas: previas, dni: p.dv == null ? p.docNum : '${p.docNum}-${p.dv}');
   }
+
+  static String _fecha(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year} ${hhmm(d)}';
+
   @override
   Widget build(BuildContext context) {
     final h = hc;
     return Tarjeta(
       titulo: 'Historia clínica digital',
       accion: h == null ? null : const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.check_circle, size: 16, color: Colores.verde), SizedBox(width: 4), Text('Consultada', style: TextStyle(color: Colores.verde, fontWeight: FontWeight.w700, fontSize: 12))]),
-      child: h == null
-          ? Aviso.texto(TipoAviso.alerta, aviso ?? 'Sin historia clínica.')
-          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Wrap(spacing: 6, runSpacing: 6, children: [
-                if (h.diagnosticos.isEmpty) const Text('Sin diagnósticos crónicos registrados.', style: TextStyle(color: Colores.tenue)),
-                for (final d in h.diagnosticos) Chip(label: Text('${d.cod} · ${d.nombre}'), visualDensity: VisualDensity.compact),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (h == null)
+          Aviso.texto(TipoAviso.alerta, aviso ?? 'Sin historia clínica.')
+        else ...[
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            if (h.diagnosticos.isEmpty) const Text('Sin diagnósticos crónicos registrados.', style: TextStyle(color: Colores.tenue)),
+            for (final d in h.diagnosticos) Chip(label: Text(d.cod.isEmpty ? d.nombre : '${d.cod} · ${d.nombre}'), visualDensity: VisualDensity.compact),
+          ]),
+          if (dni != null) KV('DNI (ficticio)', dni!),
+          KV('Alergias', h.alergias.isEmpty ? 'Ninguna registrada' : h.alergias.join(', '), color: h.alergias.isEmpty ? null : Colores.rojo),
+          KV('Medicación habitual', h.medicacion.isEmpty ? 'Ninguna' : h.medicacion.join(' · ')),
+          KV('Hospitalizaciones (12 meses)', '${h.hospAnio}'),
+          KV('Última emergencia', h.ultEmergDias == null ? 'Sin registro' : (h.ultEmergDias == 0 ? 'Hoy (${h.ultEmergMotivo})' : 'Hace ${h.ultEmergDias} días (${h.ultEmergMotivo})')),
+        ],
+        if (previas.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Text('Atenciones previas en este hospital (${previas.length})', style: const TextStyle(fontWeight: FontWeight.w800, color: Colores.teal)),
+          for (final x in previas.take(5))
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                InsigniaPrioridad(x.decision?.prior),
+                const SizedBox(width: 8),
+                Expanded(child: Text('${_fecha(x.llegadaTs)} · ${x.motivo ?? 'sin motivo registrado'}')),
               ]),
-              if (dni != null) KV('DNI (ficticio)', dni!),
-              KV('Alergias', h.alergias.isEmpty ? 'Ninguna registrada' : h.alergias.join(', '), color: h.alergias.isEmpty ? null : Colores.rojo),
-              KV('Medicación habitual', h.medicacion.isEmpty ? 'Ninguna' : h.medicacion.join(' · ')),
-              KV('Hospitalizaciones (12 meses)', '${h.hospAnio}'),
-              KV('Última emergencia', h.ultEmergDias == null ? 'Sin registro' : 'Hace ${h.ultEmergDias} días (${h.ultEmergMotivo})'),
-            ]),
+            ),
+        ],
+      ]),
     );
   }
 }
@@ -578,7 +789,7 @@ class VistaPaciente extends StatelessWidget {
       ]),
     );
     final izquierda = <Widget>[datos];
-    final derecha = <Widget>[TarjetaHistoria.de(p)];
+    final derecha = <Widget>[TarjetaHistoria.de(p, previas: s.atencionesPrevias(p.tipo, p.docNum, excluir: p.id))];
     if (p.estado == 'registrado') {
       izquierda.add(FormClinico(key: ValueKey('fc-${p.id}'), p: p));
       if (p.tieneClinico) derecha.add(PanelDecision(key: ValueKey('pd-${p.id}-${p.preds.length}'), p: p));

@@ -6,6 +6,7 @@ import 'comunes.dart';
 import 'explicacion.dart';
 import 'registro.dart';
 import 'reglas.dart';
+import 'sala.dart';
 import 'tablero.dart';
 import 'triaje.dart';
 
@@ -14,11 +15,14 @@ class Seccion {
   final String titulo;
   final IconData icono;
   final IconData iconoActivo;
-  const Seccion(this.id, this.titulo, this.icono, this.iconoActivo);
+  final String? corto; // etiqueta en la barra inferior del celular
+  const Seccion(this.id, this.titulo, this.icono, this.iconoActivo, {this.corto});
+  String get etiqueta => corto ?? titulo;
 }
 
 const _secciones = [
   Seccion('triaje', 'Triaje', Icons.assignment_ind_outlined, Icons.assignment_ind),
+  Seccion('sala', 'Sala de espera', Icons.groups_outlined, Icons.groups, corto: 'Sala'),
   Seccion('explicacion', 'Explicación', Icons.chat_bubble_outline, Icons.chat_bubble),
   Seccion('tablero', 'Tablero', Icons.insights_outlined, Icons.insights),
   Seccion('registro', 'Registro', Icons.list_alt_outlined, Icons.list_alt),
@@ -26,7 +30,7 @@ const _secciones = [
 ];
 
 List<Seccion> seccionesDe(Rol r) => switch (r) {
-      Rol.comite => _secciones.where((s) => s.id != 'triaje' && s.id != 'explicacion').toList(),
+      Rol.comite => _secciones.where((s) => s.id != 'triaje' && s.id != 'sala' && s.id != 'explicacion').toList(),
       _ => _secciones,
     };
 
@@ -63,6 +67,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
 
   Widget _pagina(String id) => switch (id) {
         'triaje' => const PaginaTriaje(),
+        'sala' => const PaginaSala(),
         'explicacion' => const PaginaExplicacion(),
         'tablero' => const PaginaTablero(),
         'registro' => const PaginaRegistro(),
@@ -86,6 +91,12 @@ class _PantallaInicioState extends State<PantallaInicio> {
     final s = Estado.de(context);
     final u = s.usuario!;
     final secciones = seccionesDe(u.rol);
+    final pedida = s.seccionPedida;
+    if (pedida != null) {
+      final i = secciones.indexWhere((x) => x.id == pedida);
+      if (i >= 0) _indice = i;
+      s.seccionPedida = null;
+    }
     if (_indice >= secciones.length) _indice = 0;
     final actual = secciones[_indice];
     final ancho = MediaQuery.sizeOf(context).width >= 840;
@@ -168,7 +179,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
                 backgroundColor: Colores.fondo,
                 indicatorColor: Colores.menta,
                 labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-                destinations: [for (final x in secciones) NavigationDestination(icon: Icon(x.icono), selectedIcon: Icon(x.iconoActivo, color: Colores.teal), label: x.titulo)],
+                destinations: [for (final x in secciones) NavigationDestination(icon: Icon(x.icono), selectedIcon: Icon(x.iconoActivo, color: Colores.teal), label: x.etiqueta)],
               ),
       ),
     );

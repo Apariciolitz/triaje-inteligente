@@ -45,11 +45,24 @@ class PadronSimulado implements ServicioIdentidad {
   @override
   Future<ResultadoIdentidad> consultar(String dni) async {
     await Future<void>.delayed(const Duration(milliseconds: 450)); // latencia de red simulada
-    final p = buscarPadron(dni);
+    final p = buscarPadron(dni) ?? buscarRegistroLocal(dni);
     if (p == null) return const ResultadoIdentidad(EstadoConsulta.noEncontrado);
     if (p.fallecido) return ResultadoIdentidad(EstadoConsulta.fallecido, persona: p);
     return ResultadoIdentidad(EstadoConsulta.encontrado, persona: p);
   }
+}
+
+/// Altas hechas en este hospital para DNI válidos que no figuran en el padrón
+/// simulado. Se guardan en el dispositivo con su historia clínica, de modo que
+/// en la siguiente atención el paciente se encuentra al verificar su DNI.
+/// En producción no haría falta: RENIEC devuelve a toda persona con DNI.
+final List<PersonaPadron> registroLocal = [];
+
+PersonaPadron? buscarRegistroLocal(String dni) {
+  for (final p in registroLocal) {
+    if (p.dni == dni) return p;
+  }
+  return null;
 }
 
 /// Conexión real con RENIEC vía PIDE. Preparada, no habilitada.

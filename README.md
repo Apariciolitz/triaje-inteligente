@@ -10,6 +10,9 @@ Prototipo académico de **triaje asistido por inteligencia artificial** para el 
 - **Evaluación del paciente:** historia clínica automática, motivo de consulta con PLN, 8 signos vitales con rangos imposibles y valores críticos.
 - **Sugerencia explicable:** reglas de seguridad clínica + modelo de riesgo, con los motivos de cada sugerencia.
 - **Verificación de identidad por adaptador:** hoy consulta un padrón simulado; en producción se cambia a RENIEC vía PIDE (convenio EsSalud) modificando un solo archivo, `lib/core/identidad.dart`.
+- **Sala de espera aparte:** lista de trabajo del personal y una pantalla pública para monitor o televisor que solo muestra códigos de atención.
+- **Botón de emergencia:** registro mínimo (sexo, edad aproximada y forma de llegada) que pasa directo a signos vitales.
+- **Aviso al cambiar de paciente:** si el triaje actual no terminó, se elige entre terminarlo o dejarlo como pendiente.
 - **Tablero de la jefatura:** indicadores H1–H4, cola ordenada con búsqueda A* y tópicos.
 - **Auditoría:** eventos encadenados con SHA-256, verificables.
 
@@ -72,7 +75,7 @@ Las credenciales ya no se muestran en la pantalla de inicio de sesión.
 | 43176502 | 6 | Adulta sin antecedentes |
 | 61034927 | 2 | Lactante |
 
-Un DNI válido que no esté en el padrón se informa como «no encontrado»; `00000000`, secuencias o un dígito incorrecto se rechazan antes de consultar.
+Un DNI válido que no esté en el padrón (por ejemplo `42388604`, dígito `3`) abre el alta del paciente: se ingresan sus datos y queda guardado con su historia clínica, de modo que en la siguiente atención aparece al verificar el DNI, con sus atenciones previas; `00000000`, secuencias o un dígito incorrecto se rechazan antes de consultar.
 
 ## Estructura
 
@@ -85,7 +88,7 @@ lib/
   core/identidad.dart      adaptador de identidad: padrón simulado / RENIEC vía PIDE
   core/algoritmos.dart     A*, métricas, K-Means, silueta, SHA-256
   estado/                  entidades, estado de la app y persistencia local
-  ui/                      pantallas: triaje, explicación, tablero, registro, validaciones
+  ui/                      pantallas: triaje, sala de espera, explicación, tablero, registro, validaciones
 assets/icono/              ícono de la app (incluye versión 512 px para Play Store)
 tool/                      script de preparación de Android
 test/                      pruebas automáticas
