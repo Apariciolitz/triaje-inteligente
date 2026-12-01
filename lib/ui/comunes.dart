@@ -55,10 +55,16 @@ class Tarjeta extends StatelessWidget {
   const Tarjeta({super.key, this.titulo, required this.child, this.accion, this.color});
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
+    // Material (no Container con color) para que las casillas y ListTile internos
+    // pinten su fondo y su efecto de toque correctamente.
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Material(
+        color: color ?? Colors.white,
+        shape: RoundedRectangleBorder(side: const BorderSide(color: Colores.linea), borderRadius: BorderRadius.circular(12)),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: color ?? Colors.white, border: Border.all(color: Colores.linea), borderRadius: BorderRadius.circular(12)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (titulo != null)
           Padding(
@@ -70,6 +76,8 @@ class Tarjeta extends StatelessWidget {
           ),
         child,
       ]),
+        ),
+      ),
     );
   }
 }
@@ -89,15 +97,21 @@ class Aviso extends StatelessWidget {
       TipoAviso.info => (Colores.menta, Colores.mentaBorde, Colores.teal, Icons.info_outline),
       TipoAviso.error => (Colores.rojoS, Colores.rojo, const Color(0xFF8E1B1B), Icons.error_outline),
     };
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(color: fondo, border: Border.all(color: borde), borderRadius: BorderRadius.circular(10)),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icono, size: 18, color: fg),
-        const SizedBox(width: 8),
-        Expanded(child: DefaultTextStyle.merge(style: TextStyle(color: fg, fontSize: 13), child: child)),
-      ]),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Material(
+        color: fondo,
+        shape: RoundedRectangleBorder(side: BorderSide(color: borde), borderRadius: BorderRadius.circular(10)),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icono, size: 18, color: fg),
+            const SizedBox(width: 8),
+            Expanded(child: DefaultTextStyle.merge(style: TextStyle(color: fg, fontSize: 13), child: child)),
+          ]),
+        ),
+      ),
     );
   }
 }
