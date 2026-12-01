@@ -58,18 +58,13 @@ class _PaginaTableroState extends State<PaginaTablero> {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Encabezado('Tablero de la jefatura', 'Tiempos, ocupación e hipótesis del MVP',
-            sub: 'Indicadores H1 a H4 (Tabla X). Solo atenciones reales, no sintéticas.',
-            accion: Wrap(spacing: 8, runSpacing: 8, children: [
-              OutlinedButton(onPressed: () => s.avanzarReloj(5), child: const Text('Avanzar reloj 5 min')),
-              OutlinedButton(onPressed: () => s.avanzarReloj(10), child: const Text('Avanzar reloj 10 min')),
-            ])),
+        const Encabezado('Tablero de la jefatura', 'Tiempos, ocupación e indicadores', sub: 'Indicadores H1 a H4 del piloto.'),
         Wrap(spacing: 12, runSpacing: 12, children: [
           kpi('Pacientes en sala', '${sala.length}', '${sala.where((p) => p.estado == 'registrado').length} sin clasificar · ${s.topicos.where((t) => t != null).length}/${s.topicos.length} tópicos ocupados'),
           kpi('H1 · Llegada → prioridad', h1 == null ? '—' : '${h1.round()} min', s.lineaBase == null ? 'Línea base por levantar' : 'Línea base ${s.lineaBase} min · reducción ${red == null ? '—' : '${(red * 100).round()} %'}',
-              extra: red == null ? null : cumple(red >= 0.30, si: '✓ meta ≥ 30 %', no: red < 0.10 ? '✗ umbral de pivote (< 10 %)' : 'entre umbrales: ajustar')),
+              extra: red == null ? null : cumple(red >= 0.30, si: 'Meta ≥ 30 %', no: red < 0.10 ? 'Umbral de pivote (< 10 %)' : 'Entre umbrales: ajustar')),
           kpi('H2 · Concordancia', pct(conc), 'kappa ${k == null ? '— (n < 2)' : fmt(k)} · meta ≥ 0,70', extra: k == null ? null : cumple(k >= 0.70)),
-          kpi('H3 · Atenciones con apoyo', pct(h3), 'Meta ≥ 60 % en el piloto', extra: h3 == null ? null : cumple(h3 >= 0.60, no: h3 < 0.30 ? '✗ < 30 %: pivotar canal' : '✗ por debajo de la meta')),
+          kpi('H3 · Atenciones con apoyo', pct(h3), 'Meta ≥ 60 % en el piloto', extra: h3 == null ? null : cumple(h3 >= 0.60, no: h3 < 0.30 ? 'Menos de 30 %: pivotar canal' : 'Por debajo de la meta')),
           kpi('H4 · Entiende su prioridad', pct(h4), '${comp.length} registro(s) · meta ≥ 50 % (hoy 17 %)', extra: h4 == null ? null : cumple(h4 >= 0.50)),
         ]),
         const SizedBox(height: 14),

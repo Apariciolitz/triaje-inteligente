@@ -1,15 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../core/datos.dart';
-import '../core/validadores.dart';
 import '../estado/proveedor.dart';
 import 'comunes.dart';
 import 'explicacion.dart';
-import 'guia.dart';
-import 'modelo_page.dart';
 import 'registro.dart';
 import 'reglas.dart';
-import 'sincronizacion.dart';
 import 'tablero.dart';
 import 'triaje.dart';
 
@@ -17,24 +13,21 @@ class Seccion {
   final String id;
   final String titulo;
   final IconData icono;
-  const Seccion(this.id, this.titulo, this.icono);
+  final IconData iconoActivo;
+  const Seccion(this.id, this.titulo, this.icono, this.iconoActivo);
 }
 
-const _todas = [
-  Seccion('triaje', 'Triaje', Icons.assignment_ind_outlined),
-  Seccion('explicacion', 'Explicación', Icons.chat_bubble_outline),
-  Seccion('tablero', 'Tablero', Icons.insights_outlined),
-  Seccion('registro', 'Registro y auditoría', Icons.list_alt),
-  Seccion('modelo', 'Modelo y DevOps', Icons.memory),
-  Seccion('nube', 'Nube y sincronización', Icons.cloud_outlined),
-  Seccion('reglas', 'Reglas y pruebas', Icons.rule),
-  Seccion('guia', 'Guía', Icons.info_outline),
+const _secciones = [
+  Seccion('triaje', 'Triaje', Icons.assignment_ind_outlined, Icons.assignment_ind),
+  Seccion('explicacion', 'Explicación', Icons.chat_bubble_outline, Icons.chat_bubble),
+  Seccion('tablero', 'Tablero', Icons.insights_outlined, Icons.insights),
+  Seccion('registro', 'Registro', Icons.list_alt_outlined, Icons.list_alt),
+  Seccion('reglas', 'Validaciones', Icons.rule_outlined, Icons.rule),
 ];
 
-List<String> seccionesDe(Rol r) => switch (r) {
-      Rol.enfermera => ['triaje', 'explicacion', 'tablero', 'registro', 'nube', 'reglas', 'guia'],
-      Rol.jefe => ['triaje', 'explicacion', 'tablero', 'registro', 'modelo', 'nube', 'reglas', 'guia'],
-      Rol.comite => ['modelo', 'tablero', 'registro', 'nube', 'reglas', 'guia'],
+List<Seccion> seccionesDe(Rol r) => switch (r) {
+      Rol.comite => _secciones.where((s) => s.id != 'triaje' && s.id != 'explicacion').toList(),
+      _ => _secciones,
     };
 
 class PantallaInicio extends StatefulWidget {
@@ -44,7 +37,7 @@ class PantallaInicio extends StatefulWidget {
 }
 
 class _PantallaInicioState extends State<PantallaInicio> {
-  String? _sec;
+  int _indice = 0;
   Timer? _t;
   static const _inactividadMin = 15;
 
@@ -57,7 +50,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
       if (s.usuario != null && DateTime.now().difference(s.ultimaActividad).inMinutes >= _inactividadMin) {
         s.cerrarSesion(inactividad: true);
       } else {
-        setState(() {}); // refresca el reloj y las esperas
+        setState(() {}); // refresca tiempos de espera
       }
     });
   }
@@ -68,151 +61,116 @@ class _PantallaInicioState extends State<PantallaInicio> {
     super.dispose();
   }
 
-  void irA(String id) => setState(() => _sec = id);
+  Widget _pagina(String id) => switch (id) {
+        'triaje' => const PaginaTriaje(),
+        'explicacion' => const PaginaExplicacion(),
+        'tablero' => const PaginaTablero(),
+        'registro' => const PaginaRegistro(),
+        _ => const PaginaReglas(),
+      };
+
+  Future<void> _menu(BuildContext context, String op) async {
+    final s = Estado.de(context);
+    if (op == 'salir') {
+      s.cerrarSesion();
+    } else if (op == 'borrar') {
+      if (await confirmar(context, 'Borrar datos de prueba', 'Se eliminarán los pacientes, decisiones y registros de auditoría guardados en este dispositivo.', palabra: 'BORRAR', boton: 'Borrar')) {
+        await s.reiniciar();
+        if (context.mounted) aviso(context, 'Datos de prueba eliminados.');
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = Estado.de(context);
     final u = s.usuario!;
-    final permit = seccionesDe(u.rol);
-    final sec = (_sec != null && permit.contains(_sec)) ? _sec! : permit.first;
-    Widget pagina;
-    switch (sec) {
-      case 'triaje':
-        pagina = const PaginaTriaje();
-        break;
-      case 'explicacion':
-        pagina = const PaginaExplicacion();
-        break;
-      case 'tablero':
-        pagina = const PaginaTablero();
-        break;
-      case 'registro':
-        pagina = const PaginaRegistro();
-        break;
-      case 'modelo':
-        pagina = const PaginaModelo();
-        break;
-      case 'nube':
-        pagina = const PaginaNube();
-        break;
-      case 'reglas':
-        pagina = const PaginaReglas();
-        break;
-      default:
-        pagina = const PaginaGuia();
-    }
+    final secciones = seccionesDe(u.rol);
+    if (_indice >= secciones.length) _indice = 0;
+    final actual = secciones[_indice];
+    final ancho = MediaQuery.sizeOf(context).width >= 840;
+
+    final cuerpo = Container(
+      color: Colors.white,
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1280),
+        child: KeyedSubtree(key: ValueKey(actual.id), child: _pagina(actual.id)),
+      ),
+    );
+
     return Listener(
       onPointerDown: (_) => s.ultimaActividad = DateTime.now(),
       child: Scaffold(
-        body: Column(children: [
-          _cabecera(context),
-          _banner(context),
-          Container(
-            color: Colores.fondo,
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(children: [
-                for (final x in _todas.where((x) => permit.contains(x.id)))
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: InkWell(
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
-                      onTap: () => irA(x.id),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: sec == x.id ? Colors.white : const Color(0xFFE3E9F1),
-                          border: Border.all(color: Colores.linea),
-                          borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
-                        ),
-                        child: Row(children: [
-                          Icon(x.icono, size: 18, color: sec == x.id ? Colores.teal : Colores.tenue),
-                          const SizedBox(width: 6),
-                          Text(x.titulo, style: TextStyle(fontWeight: FontWeight.w700, color: sec == x.id ? Colores.navy : const Color(0xFF33415A))),
-                        ]),
-                      ),
-                    ),
-                  ),
+        backgroundColor: Colors.white,
+        appBar: AppBar(
+          backgroundColor: Colores.navy,
+          foregroundColor: Colors.white,
+          titleSpacing: 16,
+          title: Row(children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+              child: const Icon(Icons.local_hospital, color: Colores.navy, size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                const Text('Triaje Inteligente', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
+                Text(ancho ? 'Servicio de Emergencia · ${actual.titulo}' : actual.titulo, style: const TextStyle(fontSize: 12.5, color: Colors.white70), overflow: TextOverflow.ellipsis),
               ]),
             ),
-          ),
-          Expanded(
-            child: Container(
-              color: Colors.white,
-              width: double.infinity,
-              child: KeyedSubtree(key: ValueKey(sec), child: pagina),
-            ),
-          ),
-        ]),
-      ),
-    );
-  }
-
-  Widget _chip(String t, {IconData? icono, Color? color, VoidCallback? onTap, String? tooltip}) {
-    final w = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(color: color ?? const Color(0x1FFFFFFF), border: Border.all(color: Colors.white38), borderRadius: BorderRadius.circular(999)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (icono != null) ...[Icon(icono, size: 15, color: Colors.white), const SizedBox(width: 5)],
-        Text(t, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)),
-      ]),
-    );
-    final c = onTap == null ? w : InkWell(onTap: onTap, borderRadius: BorderRadius.circular(999), child: w);
-    return tooltip == null ? c : Tooltip(message: tooltip, child: c);
-  }
-
-  Widget _cabecera(BuildContext context) {
-    final s = Estado.de(context);
-    final u = s.usuario!;
-    return Container(
-      color: Colores.navy,
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-      child: SafeArea(
-        bottom: false,
-        child: Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 36, height: 36, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)), child: const Icon(Icons.local_hospital, color: Colores.navy)),
-            const SizedBox(width: 10),
-            const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Triaje Inteligente · APF3', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 17)),
-              Text('Servicio de Emergencia · prototipo académico', style: TextStyle(color: Colors.white70, fontSize: 12)),
-            ]),
-            const SizedBox(width: 12),
           ]),
-          _chip(s.modoTexto, icono: s.modoPiloto ? Icons.visibility : Icons.visibility_off, color: s.modoPiloto ? Colores.teal : const Color(0xFF6B4E16), tooltip: 'El modo depende del estado de la versión del modelo (ciclo DevOps)'),
-          _chip(s.resumenVersiones, icono: Icons.memory),
-          _chip(s.enLinea ? 'En línea' : 'Sin conexión · ${s.pendientesSync} pendientes', icono: s.enLinea ? Icons.cloud_done : Icons.cloud_off, color: s.enLinea ? null : const Color(0xFF8E3B00), onTap: () => irA('nube'), tooltip: 'Conectividad segura y controlada con la nube'),
-          _chip('Hora ${hhmm(s.ahora)}', icono: Icons.schedule, tooltip: 'Hora simulada del turno'),
-          _chip('+10 min', icono: Icons.fast_forward, onTap: () => s.avanzarReloj(10), tooltip: 'Simula el paso del tiempo para probar esperas y revaloraciones'),
-          _chip('${u.nombre} · ${rolTexto(u.rol)}', icono: Icons.person),
-          if (u.rol == Rol.jefe)
-            _chip('Reiniciar demo', icono: Icons.restart_alt, onTap: () async {
-              if (await confirmar(context, 'Reiniciar demostración', 'Se borrarán todos los pacientes, decisiones, la cola de sincronización y la auditoría de este dispositivo.', palabra: 'REINICIAR')) {
-                await s.reiniciar();
-                if (context.mounted) aviso(context, 'Demostración reiniciada.');
-              }
-            }),
-          _chip('Cerrar sesión', icono: Icons.logout, onTap: () => s.cerrarSesion()),
-        ]),
+          actions: [
+            PopupMenuButton<String>(
+              tooltip: 'Cuenta',
+              icon: const Icon(Icons.account_circle_outlined),
+              onSelected: (op) => _menu(context, op),
+              itemBuilder: (_) => [
+                PopupMenuItem<String>(
+                  enabled: false,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(u.nombre, style: const TextStyle(fontWeight: FontWeight.w700, color: Colores.texto)),
+                    Text(rolTexto(u.rol), style: const TextStyle(fontSize: 12.5, color: Colores.tenue)),
+                  ]),
+                ),
+                const PopupMenuDivider(),
+                if (u.rol == Rol.jefe) const PopupMenuItem(value: 'borrar', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.delete_outline), title: Text('Borrar datos de prueba'))),
+                const PopupMenuItem(value: 'salir', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.logout), title: Text('Cerrar sesión'))),
+              ],
+            ),
+            const SizedBox(width: 4),
+          ],
+        ),
+        body: ancho
+            ? Row(children: [
+                NavigationRail(
+                  selectedIndex: _indice,
+                  onDestinationSelected: (i) => setState(() => _indice = i),
+                  labelType: NavigationRailLabelType.all,
+                  backgroundColor: Colores.fondo,
+                  indicatorColor: Colores.menta,
+                  selectedIconTheme: const IconThemeData(color: Colores.teal),
+                  selectedLabelTextStyle: const TextStyle(color: Colores.navy, fontWeight: FontWeight.w700, fontSize: 12.5),
+                  unselectedLabelTextStyle: const TextStyle(color: Colores.tenue, fontSize: 12.5),
+                  destinations: [for (final x in secciones) NavigationRailDestination(icon: Icon(x.icono), selectedIcon: Icon(x.iconoActivo), label: Text(x.titulo))],
+                ),
+                const VerticalDivider(width: 1, color: Colores.linea),
+                Expanded(child: cuerpo),
+              ])
+            : cuerpo,
+        bottomNavigationBar: ancho
+            ? null
+            : NavigationBar(
+                selectedIndex: _indice,
+                onDestinationSelected: (i) => setState(() => _indice = i),
+                backgroundColor: Colores.fondo,
+                indicatorColor: Colores.menta,
+                labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+                destinations: [for (final x in secciones) NavigationDestination(icon: Icon(x.icono), selectedIcon: Icon(x.iconoActivo, color: Colores.teal), label: x.titulo)],
+              ),
       ),
-    );
-  }
-
-  Widget _banner(BuildContext context) {
-    final s = Estado.de(context);
-    return Container(
-      width: double.infinity,
-      color: const Color(0xFFFFF6D6),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Text.rich(TextSpan(style: const TextStyle(fontSize: 12.5, color: Color(0xFF4A3B00)), children: [
-        const TextSpan(text: 'Prototipo con datos ficticios. ', style: TextStyle(fontWeight: FontWeight.w800)),
-        const TextSpan(text: 'El padrón simula RENIEC y la historia clínica; el modelo usa pesos ilustrativos (no entrenados). '),
-        const TextSpan(text: 'La decisión final siempre es del profesional.', style: TextStyle(fontWeight: FontWeight.w800)),
-        if (!s.modoPiloto) const TextSpan(text: '\nMODO SOMBRA: no hay versión aprobada en producción; el personal clasifica sin ver la sugerencia.', style: TextStyle(fontWeight: FontWeight.w800)),
-      ])),
     );
   }
 }

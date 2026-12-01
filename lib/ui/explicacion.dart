@@ -160,8 +160,8 @@ class BloqueExplicacion extends StatelessWidget {
               label: Text('${pr(n).romano} · ${pr(n).corto}', style: TextStyle(fontWeight: n == d.prior ? FontWeight.w800 : FontWeight.w400)),
             ),
         ]),
-        Aviso.texto(TipoAviso.ok, '✓ Un profesional de salud revisó y confirmó esta prioridad.'),
-        Aviso.texto(TipoAviso.alerta, '⚠ Si se siente peor, avise de inmediato al personal.'),
+        Aviso.texto(TipoAviso.ok, 'Un profesional de salud revisó y confirmó esta prioridad.'),
+        Aviso.texto(TipoAviso.alerta, 'Si se siente peor, avise de inmediato al personal.'),
         const Text('La espera es una estimación y puede cambiar si llegan casos más graves.', style: TextStyle(color: Colores.tenue, fontSize: 12)),
       ]),
     );

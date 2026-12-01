@@ -8,13 +8,11 @@ import 'comunes.dart';
 
 const List<(String, String, String)> kReglas = [
   ('Acceso', 'Usuario y contraseña', 'Ambos obligatorios. Mensaje genérico si fallan (no revela cuál está mal). 3 intentos fallidos → bloqueo de 60 s. Cierre automático tras 15 min sin actividad. Cada rol ve solo sus secciones.'),
-  ('Gobierno del modelo', 'Modo de operación', 'No se elige con un botón: depende del ciclo DevOps. Piloto asistido solo si hay una versión en Producción; si no, todo funciona en modo sombra.'),
-  ('Gobierno del modelo', 'Ciclo de versión', 'Desarrollo → QA → Modo sombra → Aprobada → Producción. No se puede saltar pasos. Solo el comité cambia estados. Pasar a QA y a modo sombra exige autopruebas al 100 %.'),
-  ('Gobierno del modelo', 'Aprobación', 'Exige al menos 20 decisiones evaluadas. Se contrastan recall I–II ≥ 0,90, precision ≥ 0,75, F1 ≥ 0,80, AUROC ≥ 0,85 y kappa ≥ 0,70. Si alguna no se cumple, justificación escrita de 30 a 300 caracteres.'),
+
   ('Registro', 'Tipo de documento', 'Obligatorio: DNI, carné de extranjería, pasaporte o sin documento (NN). No se niega la atención por falta de documento.'),
   ('Registro', 'Número de DNI', 'El teclado solo permite dígitos y un máximo de 8. Exactamente 8 dígitos. Rechaza dígitos iguales (00000000…) y secuencias (12345678, 87654321…).'),
   ('Registro', 'Dígito verificador', 'Obligatorio, 1 carácter (0-9 o A-K). Debe coincidir con el módulo 11 (pesos 3-2-7-6-5-4-3-2) sobre los 8 dígitos; se acepta el número o la letra.'),
-  ('Registro', 'Verificación RENIEC (simulada)', 'Obligatorio pulsar «Verificar». No figura en el padrón → no se registra. Fallecido → bloqueo. Atención activa → bloqueo por duplicado. Si se edita el número tras verificar, se debe verificar otra vez.'),
+  ('Registro', 'Verificación de identidad', 'Obligatorio pulsar «Verificar identidad». Fuente actual: padrón simulado; en producción, RENIEC vía PIDE con el convenio de EsSalud (cambio en un solo archivo: lib/core/identidad.dart). No figura en el padrón → no se registra. Fallecido → bloqueo. Atención activa → bloqueo por duplicado. Si se edita el número tras verificar, se debe verificar otra vez.'),
   ('Registro', 'Confirmación de identidad', 'Casilla obligatoria: la persona coincide con el documento.'),
   ('Registro', 'Seguro', 'Viene del padrón. No asegurado: se atiende la emergencia igualmente y queda marcado.'),
   ('Registro', 'Carné de extranjería / pasaporte', 'CE 8-12 y pasaporte 6-12 letras o números, con al menos un número; no todos iguales ni secuencia. Pasaporte: nacionalidad obligatoria.'),
@@ -135,17 +133,17 @@ class _PaginaReglasState extends State<PaginaReglas> {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Encabezado('Reglas y pruebas', 'Cada campo hace exactamente lo que dice', sub: 'Todas las reglas de esta tabla están programadas. Las autopruebas son el paso «Pruebas» del ciclo DevOps.'),
+        const Encabezado('Validaciones', 'Cada campo hace exactamente lo que dice', sub: 'Todas las reglas de esta tabla están programadas en el aplicativo.'),
         Tarjeta(
           titulo: 'Autopruebas',
           accion: FilledButton.icon(onPressed: _ejecutar, icon: const Icon(Icons.play_arrow), label: const Text('Ejecutar autopruebas')),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(s.autopruebasOk == null ? 'Aún no hay una ejecución con 100 % de casos correctos (requisito para pasar versiones a QA).' : 'Última ejecución completa: ${hhmm(s.autopruebasOk!)}.', style: const TextStyle(color: Colores.tenue)),
+            Text(s.autopruebasOk == null ? 'Ejecute las autopruebas para comprobar las reglas de validación.' : 'Última ejecución completa: ${hhmm(s.autopruebasOk!)}.', style: const TextStyle(color: Colores.tenue)),
             if (res != null) ...[
               const SizedBox(height: 8),
               Text('$pasan de ${res.length} pruebas superadas', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: pasan == res.length ? Colores.verde : Colores.rojo)),
               Tabla(['Caso', 'Esperado', 'Resultado'], [
-                for (final x in res) [Text(x.$1), Text(x.$2), cumple(x.$3, si: '✓ correcto', no: '✗ falló')],
+                for (final x in res) [Text(x.$1), Text(x.$2), cumple(x.$3, si: 'Correcto', no: 'Falló')],
               ]),
             ],
           ]),

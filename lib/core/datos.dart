@@ -197,7 +197,6 @@ class Usuario {
 const List<Usuario> kUsuarios = [
   Usuario('enfermera1', 'Triaje2026!', 'Lic. Ana Torres (ficticio)', Rol.enfermera),
   Usuario('medico.jefe', 'Jefe2026!', 'Dr. Carlos Paz (ficticio)', Rol.jefe),
-  Usuario('comite', 'Comite2026!', 'Comité de modelo (ficticio)', Rol.comite),
 ];
 
 int edadEn(DateTime fnac, DateTime ahora) {

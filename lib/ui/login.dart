@@ -66,7 +66,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
                   const Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('Triaje Inteligente', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: Colores.navy)),
-                      Text('Prototipo académico APF3 · datos ficticios', style: TextStyle(color: Colores.tenue)),
+                      Text('Servicio de Emergencia', style: TextStyle(color: Colores.tenue)),
                     ]),
                   ),
                 ]),
@@ -78,7 +78,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
                 const SizedBox(height: 6),
                 FilledButton(onPressed: bloq ? null : _ingresar, child: const Text('Ingresar')),
                 const SizedBox(height: 14),
-                const Text('Usuarios de prueba: enfermera1 / Triaje2026! · medico.jefe / Jefe2026! · comite / Comite2026!', style: TextStyle(color: Colores.tenue, fontSize: 12.5)),
+                const Text('Prototipo académico con datos ficticios. Apoya la clasificación; no reemplaza el criterio del profesional de salud.', textAlign: TextAlign.center, style: TextStyle(color: Colores.tenue, fontSize: 12)),
               ]),
             ),
           ),

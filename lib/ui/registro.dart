@@ -27,7 +27,7 @@ class PaginaRegistro extends StatelessWidget {
                   for (final p in reales)
                     [
                       Text(p.id),
-                      Text(p.seudo, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+                      Text(p.seudo, style: const TextStyle(fontSize: 12)),
                       Text(hhmm(p.decision!.ts)),
                       Text(p.decision!.modo == 'sombra' ? 'Sombra' : 'Piloto'),
                       p.decision!.sugeridaVisible == null ? const Text('oculta', style: TextStyle(color: Colores.tenue)) : InsigniaPrioridad(p.decision!.sugeridaVisible),
@@ -46,8 +46,8 @@ class PaginaRegistro extends StatelessWidget {
           titulo: 'Registro de auditoría · cadena SHA-256',
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             alterado == null
-                ? Aviso.texto(TipoAviso.ok, '✓ Integridad verificada: ${s.auditoria.length} eventos encadenados sin alteraciones.')
-                : Aviso.texto(TipoAviso.error, '✗ La cadena está alterada a partir del evento $alterado.'),
+                ? Aviso.texto(TipoAviso.ok, 'Integridad verificada: ${s.auditoria.length} eventos encadenados sin alteraciones.')
+                : Aviso.texto(TipoAviso.error, 'La cadena está alterada a partir del evento $alterado.'),
             const Text('Cada evento guarda el hash del anterior: si alguien modifica un evento, la verificación falla. No se registran nombres ni documentos, solo el código seudónimo (HMAC con clave institucional).', style: TextStyle(color: Colores.tenue, fontSize: 12.5)),
             const SizedBox(height: 8),
             Tabla(['#', 'Hora', 'Usuario', 'Acción', 'Paciente', 'Detalle', 'Hash'], [
@@ -59,7 +59,7 @@ class PaginaRegistro extends StatelessWidget {
                   Text(e.accion),
                   Text('${e.codigo}\n${e.ref}', style: const TextStyle(fontSize: 12)),
                   Text(e.detalle, style: const TextStyle(fontSize: 12.5)),
-                  Text('${e.hash.substring(0, 16)}…', style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5)),
+                  Text('${e.hash.substring(0, 16)}…', style: const TextStyle(fontSize: 11.5, color: Colores.tenue)),
                 ],
             ]),
           ]),

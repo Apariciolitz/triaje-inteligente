@@ -1,5 +1,5 @@
 name: triaje_inteligente
-description: "Triaje Inteligente APF3 - prototipo académico con datos ficticios."
+description: "Triaje Inteligente - apoyo a la clasificación de pacientes en el Servicio de Emergencia (prototipo académico)."
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -15,6 +15,25 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^3.0.1
+  flutter_launcher_icons: ^0.14.1
 
 flutter:
   uses-material-design: true
+
+# Íconos de la app: dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/icono/icono_cuadrado.png"
+  adaptive_icon_background: "#15284B"
+  adaptive_icon_foreground: "assets/icono/icono_frente.png"
+  min_sdk_android: 21
+  web:
+    generate: true
+    image_path: "assets/icono/icono_cuadrado.png"
+    background_color: "#15284B"
+    theme_color: "#15284B"
+  windows:
+    generate: true
+    image_path: "assets/icono/icono.png"
+    icon_size: 48

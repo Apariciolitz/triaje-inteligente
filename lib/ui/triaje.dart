@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/datos.dart';
+import '../core/identidad.dart';
 import '../core/modelo.dart';
 import '../core/validadores.dart';
 import '../estado/app_state.dart';
@@ -83,7 +84,22 @@ class _PaginaTriajeState extends State<PaginaTriaje> {
         padding: const EdgeInsets.all(16),
         child: ancho
             ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [SizedBox(width: 260, child: lista), const SizedBox(width: 16), Expanded(child: contenido)])
-            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [lista, contenido]),
+            : (_nuevo || (p != null && p.enSala))
+                ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () => setState(() {
+                          _nuevo = false;
+                          _sel = null;
+                        }),
+                        icon: const Icon(Icons.arrow_back),
+                        label: const Text('Volver a la sala'),
+                      ),
+                    ),
+                    contenido,
+                  ])
+                : lista,
       );
     });
   }
@@ -111,7 +127,10 @@ class Pasos extends StatelessWidget {
                 border: Border.all(color: i < actual ? const Color(0xFFA5D6A7) : (i == actual ? Colores.navy : Colores.linea)),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Text('${i < actual ? '✓' : '${i + 1}.'} ${nombres[i]}', style: TextStyle(fontSize: 12.5, fontWeight: i == actual ? FontWeight.w800 : FontWeight.w500, color: i < actual ? const Color(0xFF1B5E20) : (i == actual ? Colores.navy : Colores.tenue))),
+              child: Row(children: [
+                if (i < actual) const Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.check_circle, size: 15, color: Color(0xFF1B5E20))),
+                Flexible(child: Text('${i < actual ? '' : '${i + 1}. '}${nombres[i]}', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: i == actual ? FontWeight.w800 : FontWeight.w500, color: i < actual ? const Color(0xFF1B5E20) : (i == actual ? Colores.navy : Colores.tenue)))),
+              ]),
             ),
           ),
       ]),
@@ -171,27 +190,51 @@ class _FormRegistroState extends State<FormRegistro> {
     if (_e.containsKey(k)) setState(() => _e = Map.of(_e)..remove(k));
   }
 
-  void _verificar(AppState s) {
-    final e = <String, String>{};
+  bool _consultando = false;
+
+  Future<void> _verificar(AppState s) async {
+    if (_consultando) return;
     final r = validarDNI(_dni.text, _dv.text);
-    PersonaPadron? per;
     if (!r.ok) {
-      e[r.mensaje!.contains('verificador') ? 'dv' : 'dni'] = r.mensaje!;
-    } else {
-      per = buscarPadron(r.valor!);
-      if (per == null) {
-        e['dni'] = 'El DNI tiene un formato y dígito verificador válidos, pero no figura en RENIEC (padrón simulado). Revise el número; si el paciente no puede identificarse, use «Sin documento».';
-        s.registrarEvento('Consulta RENIEC sin resultado', detalle: 'Documento no encontrado');
-      } else if (per.fallecido) {
-        e['dni'] = 'Este DNI corresponde a una persona registrada como fallecida en RENIEC (padrón simulado). No se puede registrar: verifique la identidad del paciente.';
-        s.registrarEvento('Consulta RENIEC: titular fallecido', detalle: 'Registro bloqueado');
-        per = null;
-      } else if (s.documentoActivo(TipoDoc.dni, per.dni)) {
-        e['dni'] = 'Este paciente ya tiene una atención activa en sala. No se permite un registro duplicado.';
-        per = null;
-      }
+      setState(() {
+        _e = {(r.mensaje!.contains('verificador') ? 'dv' : 'dni'): r.mensaje!};
+        _persona = null;
+        _confirmado = false;
+      });
+      return;
     }
     setState(() {
+      _consultando = true;
+      _e = {};
+    });
+    final res = await servicioIdentidad.consultar(r.valor!);
+    if (!mounted) return;
+    final e = <String, String>{};
+    PersonaPadron? per;
+    switch (res.estado) {
+      case EstadoConsulta.noEncontrado:
+        e['dni'] = 'El DNI tiene un formato y dígito verificador válidos, pero no figura en ${servicioIdentidad.fuente}. Revise el número; si el paciente no puede identificarse, use «Sin documento».';
+        s.registrarEvento('Consulta de identidad sin resultado', detalle: servicioIdentidad.fuente);
+        break;
+      case EstadoConsulta.fallecido:
+        e['dni'] = 'Este DNI corresponde a una persona registrada como fallecida. No se puede registrar: verifique la identidad del paciente.';
+        s.registrarEvento('Consulta de identidad: titular fallecido', detalle: 'Registro bloqueado');
+        break;
+      case EstadoConsulta.servicioNoDisponible:
+        e['dni'] = res.detalle ?? 'El servicio de identidad no está disponible. Si es urgente, registre al paciente como «Sin documento».';
+        break;
+      case EstadoConsulta.encontrado:
+        per = res.persona;
+        if (per != null && s.documentoActivo(TipoDoc.dni, per.dni)) {
+          e['dni'] = 'Este paciente ya tiene una atención activa en sala. No se permite un registro duplicado.';
+          per = null;
+        } else {
+          s.registrarEvento('Consulta de identidad', detalle: servicioIdentidad.fuente);
+        }
+        break;
+    }
+    setState(() {
+      _consultando = false;
       _e = e;
       _persona = per;
       _confirmado = false;
@@ -213,7 +256,7 @@ class _FormRegistroState extends State<FormRegistro> {
         if (!r.ok) {
           e[r.mensaje!.contains('verificador') ? 'dv' : 'dni'] = r.mensaje!;
         } else if (_persona == null || _persona!.dni != r.valor) {
-          e['dni'] = 'Pulse «Verificar en RENIEC (simulado)» antes de registrar.';
+          e['dni'] = 'Pulse «Verificar identidad» antes de registrar.';
         } else if (!_confirmado) {
           e['conf'] = 'Debe confirmar que la persona presente coincide con el documento.';
         } else {
@@ -414,7 +457,14 @@ class _FormRegistroState extends State<FormRegistro> {
           ]),
           const Text('El dígito verificador es el carácter que figura después del guion en el DNI (por ejemplo, 45872316 - 3).', style: TextStyle(color: Colores.tenue, fontSize: 12)),
           const SizedBox(height: 8),
-          Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(onPressed: () => _verificar(s), icon: const Icon(Icons.verified_user_outlined), label: const Text('Verificar en RENIEC (simulado)'))),
+          Wrap(spacing: 12, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            OutlinedButton.icon(
+              onPressed: _consultando ? null : () => _verificar(s),
+              icon: _consultando ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.verified_user_outlined),
+              label: Text(_consultando ? 'Consultando…' : 'Verificar identidad'),
+            ),
+            Text('Fuente: ${servicioIdentidad.fuente}${servicioIdentidad.simulado ? ' · En producción: RENIEC vía PIDE (convenio EsSalud)' : ''}', style: const TextStyle(color: Colores.tenue, fontSize: 12)),
+          ]),
           if (_persona != null) ...[
             Aviso(
               TipoAviso.ok,
@@ -489,7 +539,7 @@ class TarjetaHistoria extends StatelessWidget {
     final h = hc;
     return Tarjeta(
       titulo: 'Historia clínica digital',
-      accion: h == null ? null : const Text('✓ consultada', style: TextStyle(color: Colores.verde, fontWeight: FontWeight.w700, fontSize: 12)),
+      accion: h == null ? null : const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.check_circle, size: 16, color: Colores.verde), SizedBox(width: 4), Text('Consultada', style: TextStyle(color: Colores.verde, fontWeight: FontWeight.w700, fontSize: 12))]),
       child: h == null
           ? Aviso.texto(TipoAviso.alerta, aviso ?? 'Sin historia clínica.')
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -820,7 +870,7 @@ class _FormClinicoState extends State<FormClinico> {
             for (final t in terminos) Chip(visualDensity: VisualDensity.compact, backgroundColor: Colores.menta, label: Text(t.grupo.categoria, style: const TextStyle(fontSize: 12))),
           ]),
           const SizedBox(height: 4),
-          Text('Texto seudonimizado que se enviaría a la nube: ${filtrarTexto(_motivo.text, p.partesNombre)}', style: const TextStyle(fontFamily: 'monospace', fontSize: 12, color: Colores.tenue)),
+          Text('Texto seudonimizado que se enviaría a la nube: ${filtrarTexto(_motivo.text, p.partesNombre)}', style: const TextStyle(fontSize: 12, color: Colores.tenue, fontStyle: FontStyle.italic)),
           const SizedBox(height: 10),
         ],
         if (_pideGestante)
@@ -874,7 +924,7 @@ class _FormClinicoState extends State<FormClinico> {
     if (!nm && _v[d.id]!.text.trim().isNotEmpty) {
       final r = validarVital(d, _v[d.id]!.text);
       if (r.ok && r.critico) {
-        flag = '⚠ Valor crítico';
+        flag = 'Valor crítico';
         flagColor = Colores.rojo;
       } else if (r.ok && r.alerta) {
         flag = 'Valor alterado';

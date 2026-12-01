@@ -12,7 +12,7 @@ import '../core/validadores.dart';
 import 'entidades.dart';
 
 class AppState extends ChangeNotifier {
-  static const _clave = 'triaje_apf3_flutter_v1';
+  static const _clave = 'triaje_apf3_flutter_v2';
   SharedPreferences? _prefs;
 
   // ---- datos persistidos ----
@@ -64,17 +64,13 @@ class AppState extends ChangeNotifier {
   void _inicial() {
     final t = DateTime.now();
     versiones = [
-      VersionModelo('0.2.0', EstadoVersion.produccion, [
-        HitoVersion(t.subtract(const Duration(days: 30)), EstadoVersion.sombra, 'comite', 'Modo sombra de 2 semanas (APF2).'),
-        HitoVersion(t.subtract(const Duration(days: 14)), EstadoVersion.aprobada, 'comite', 'Aprobada por el comité de modelo.'),
-        HitoVersion(t.subtract(const Duration(days: 13)), EstadoVersion.produccion, 'comite', 'Despliegue en producción (piloto asistido).'),
+      VersionModelo('0.2.0', EstadoVersion.retirada, [
+        HitoVersion(t.subtract(const Duration(days: 30)), EstadoVersion.produccion, 'comite', 'Versión del APF2 (solo variables estructuradas).'),
+        HitoVersion(t.subtract(const Duration(days: 2)), EstadoVersion.retirada, 'comite', 'Reemplazada por v0.3.0.'),
       ]),
-      VersionModelo('0.3.0', EstadoVersion.sombra, [
-        HitoVersion(t.subtract(const Duration(days: 5)), EstadoVersion.qa, 'comite', 'Pruebas funcionales y de seguridad superadas.'),
-        HitoVersion(t.subtract(const Duration(days: 3)), EstadoVersion.sombra, 'comite', 'Predice en paralelo sin mostrarse al personal.'),
-      ]),
-      VersionModelo('0.4.0', EstadoVersion.desarrollo, [
-        HitoVersion(t.subtract(const Duration(days: 1)), EstadoVersion.desarrollo, 'equipo', 'Ajuste de umbral de Prioridad II.'),
+      VersionModelo('0.3.0', EstadoVersion.produccion, [
+        HitoVersion(t.subtract(const Duration(days: 9)), EstadoVersion.sombra, 'comite', 'Modo sombra superado.'),
+        HitoVersion(t.subtract(const Duration(days: 2)), EstadoVersion.produccion, 'comite', 'Aprobada por el comité y desplegada (APF3: historia clínica + PLN).'),
       ]),
     ];
   }

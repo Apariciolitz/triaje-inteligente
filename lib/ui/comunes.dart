@@ -83,17 +83,21 @@ class Aviso extends StatelessWidget {
   factory Aviso.texto(TipoAviso t, String s, {Key? key}) => Aviso(t, Text(s), key: key);
   @override
   Widget build(BuildContext context) {
-    final (fondo, borde, fg) = switch (tipo) {
-      TipoAviso.ok => (Colores.verdeS, const Color(0xFFA5D6A7), const Color(0xFF1B5E20)),
-      TipoAviso.alerta => (Colores.ambarS, const Color(0xFFF3C77B), Colores.ambar),
-      TipoAviso.info => (Colores.menta, Colores.mentaBorde, Colores.teal),
-      TipoAviso.error => (Colores.rojoS, Colores.rojo, const Color(0xFF8E1B1B)),
+    final (fondo, borde, fg, icono) = switch (tipo) {
+      TipoAviso.ok => (Colores.verdeS, const Color(0xFFA5D6A7), const Color(0xFF1B5E20), Icons.check_circle_outline),
+      TipoAviso.alerta => (Colores.ambarS, const Color(0xFFF3C77B), Colores.ambar, Icons.warning_amber_rounded),
+      TipoAviso.info => (Colores.menta, Colores.mentaBorde, Colores.teal, Icons.info_outline),
+      TipoAviso.error => (Colores.rojoS, Colores.rojo, const Color(0xFF8E1B1B), Icons.error_outline),
     };
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 6),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(color: fondo, border: Border.all(color: borde), borderRadius: BorderRadius.circular(10)),
-      child: DefaultTextStyle.merge(style: TextStyle(color: fg, fontSize: 13), child: child),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icono, size: 18, color: fg),
+        const SizedBox(width: 8),
+        Expanded(child: DefaultTextStyle.merge(style: TextStyle(color: fg, fontSize: 13), child: child)),
+      ]),
     );
   }
 }
@@ -395,7 +399,12 @@ class Tabla extends StatelessWidget {
   }
 }
 
-Widget cumple(bool? ok, {String si = '✓ cumple', String no = '✗ no cumple'}) {
-  if (ok == null) return const Text('sin datos', style: TextStyle(color: Colores.tenue));
-  return Text(ok ? si : no, style: TextStyle(color: ok ? Colores.verde : Colores.rojo, fontWeight: FontWeight.w700));
+Widget cumple(bool? ok, {String si = 'Cumple', String no = 'No cumple'}) {
+  if (ok == null) return const Text('Sin datos', style: TextStyle(color: Colores.tenue));
+  final c = ok ? Colores.verde : Colores.rojo;
+  return Row(mainAxisSize: MainAxisSize.min, children: [
+    Icon(ok ? Icons.check_circle : Icons.cancel, size: 16, color: c),
+    const SizedBox(width: 4),
+    Flexible(child: Text(ok ? si : no, style: TextStyle(color: c, fontWeight: FontWeight.w700))),
+  ]);
 }
