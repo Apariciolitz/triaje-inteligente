@@ -1,0 +1,55 @@
+name: Compilar APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generar plataformas
+        run: flutter create --org pe.edu.utp --project-name triaje_inteligente --platforms=android,web,windows .
+
+      - name: Dependencias, ícono y nombre
+        run: |
+          flutter pub get
+          dart run flutter_launcher_icons
+          dart run tool/preparar_android.dart
+
+      - name: Pruebas
+        run: flutter test
+
+      - name: Compilar APK
+        run: |
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk Triaje-Inteligente.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Triaje-Inteligente-apk
+          path: Triaje-Inteligente.apk
+
+      - name: Publicar en Releases (descarga directa)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: Triaje Inteligente (APK ${{ github.run_number }})
+          body: APK de prueba con datos ficticios. Instalar en Android permitiendo "orígenes desconocidos".
+          files: Triaje-Inteligente.apk
