@@ -3,6 +3,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:triaje_inteligente/core/algoritmos.dart';
 import 'package:triaje_inteligente/core/datos.dart';
+import 'package:triaje_inteligente/core/identidad.dart';
+import 'package:triaje_inteligente/estado/app_state.dart';
+import 'package:triaje_inteligente/estado/entidades.dart';
 import 'package:triaje_inteligente/core/modelo.dart';
 import 'package:triaje_inteligente/core/validadores.dart';
 
@@ -133,6 +136,41 @@ void main() {
     test('SHA-256 estándar', () {
       expect(sha256Hex('abc'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
       expect(sha256Hex(''), 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
+    });
+  });
+
+  group('Alta de pacientes nuevos', () {
+    test('DNI fuera del padrón: alta, segunda visita y historia clínica', () async {
+      registroLocal.clear();
+      expect((await servicioIdentidad.consultar('42388604')).estado, EstadoConsulta.noEncontrado);
+
+      final s = AppState()..usuarioActual = 'enfermera1';
+      s.altaPadron(PersonaPadron('42388604', 'Ana', 'Prueba', '', 'F', DateTime(1990, 1, 1), true, local: true, hc: const HistoriaClinica(alergias: ['Penicilina'])));
+      final r = await servicioIdentidad.consultar('42388604');
+      expect(r.estado, EstadoConsulta.encontrado);
+      expect(r.persona!.hc!.alergias, ['Penicilina']);
+
+      final p1 = s.registrar(tipo: TipoDoc.dni, docNum: '42388604', nombres: 'Ana', ap1: 'Prueba', sexo: 'F', edad: 36, seguro: 'Activo', hc: r.persona!.hc, llegada: 'Por sus propios medios', llegadaTs: s.ahora);
+      expect(s.pacienteActual, p1.id);
+      expect(s.triajeEnCurso, p1);
+      s.guardarClinico(p1, motivo: 'Dolor de garganta y tos leve', vit: {}, noMedido: {}, vitRaw: {});
+      s.decidir(p1, prior: 4, aceptada: true);
+      expect(s.triajeEnCurso, isNull);
+      s.finalizarAtencion(p1);
+
+      final p2 = s.registrar(tipo: TipoDoc.dni, docNum: '42388604', nombres: 'Ana', ap1: 'Prueba', sexo: 'F', edad: 36, seguro: 'Activo', hc: r.persona!.hc, llegada: 'Por sus propios medios', llegadaTs: s.ahora);
+      expect(s.atencionesPrevias(TipoDoc.dni, '42388604', excluir: p2.id).length, 1);
+      expect(p2.hc!.ultEmergDias, 0);
+      expect(p2.hc!.ultEmergMotivo, 'Dolor de garganta y tos leve');
+      expect(p2.hc!.alergias, ['Penicilina']);
+      registroLocal.clear();
+    });
+
+    test('Emergencia sin documento: no se mezcla con atenciones previas', () {
+      final s = AppState()..usuarioActual = 'enfermera1';
+      final p = s.registrar(tipo: TipoDoc.nn, sexo: 'M', edadAprox: 40, seguro: 'Por verificar', senas: 'Ingreso por emergencia.', llegada: 'Ambulancia', llegadaTs: s.ahora);
+      expect(p.docNum.startsWith('NN-'), isTrue);
+      expect(s.atencionesPrevias(TipoDoc.nn, p.docNum), isEmpty);
     });
   });
 }
